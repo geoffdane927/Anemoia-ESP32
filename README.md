@@ -292,6 +292,36 @@ A second ESP32 running [SerialGameControllerAdapter](https://github.com/jethomso
 | Data     | GPIO35 (P3)    |
 
 ---
+### CYD 2.4-inch touchscreen build (2432S024R clone)
+
+The CYD profile is selected automatically by `config.h`. It targets the
+ESP32 2432S024R 2.4-inch board with an ILI9341 320x240 panel, XPT2046
+resistive touch controller, onboard microSD slot, and GPIO26 audio output.
+No external controller is required.
+
+**TFT_eSPI setup:** copy `User_Setups/CYD/User_Setup.h` into the
+`TFT_eSPI` library folder as `User_Setup.h`. The profile uses the ILI9341
+at 40 MHz; `FRAMESKIP` skips alternate display transfers so the emulator
+continues to execute at the NES NTSC target of 60.098 frames per second.
+The panel itself presents at approximately 30 updates per second. This is a
+display-bandwidth compromise, not a slowdown of the NES CPU/APU timing.
+
+**Touch controls (landscape rotation 1):**
+- Left edge: Up / Left / Right / Down (upper / middle-left / middle-right / lower zones)
+- Right edge: A (upper half) / B (lower half)
+- Top edge: Select (left half) / Start (right half)
+- Start + Select opens the in-game pause menu, as with a physical controller.
+
+The XPT2046 is bit-banged on its dedicated CYD pins: CS 33, IRQ 36,
+SCK 25, MOSI 32, and MISO 39. The default raw touch calibration range is
+250–3850 on both axes. If the controls are offset or reversed on a clone,
+adjust `CYD_TOUCH_X_MIN`, `CYD_TOUCH_X_MAX`, `CYD_TOUCH_Y_MIN`, and
+`CYD_TOUCH_Y_MAX` in `config_cyd.h`; axis orientation can be adjusted in
+`src/touch_controller.cpp`.
+
+The onboard SD interface uses GPIO 23 (MOSI), 19 (MISO), 18 (SCLK), and 5
+(CS). Put `.nes` files in the root of a FAT32 microSD card.
+
 ### Custom-made PCBs
 The schematics, PCB design files, enclosures, and 3D models are available in the `/hardware` and `/3d-model` folder.
 
