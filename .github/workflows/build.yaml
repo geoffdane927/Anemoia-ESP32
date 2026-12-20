@@ -77,6 +77,8 @@ jobs:
         exclude:
           - device: cyd
             swap: swap_bytes_off
+          - device: cyd
+            screen_freq: screen_freq_80MHz
 
     steps:
       - uses: actions/checkout@v5
