@@ -296,10 +296,15 @@ A second ESP32 running [SerialGameControllerAdapter](https://github.com/jethomso
 
 For a standalone Arduino IDE build, uncomment `CHEAP_YELLOW_DISPLAY_CONF` in
 `config.h` (the repository's GitHub Actions matrix selects this define for its
-CYD build). It targets the
-ESP32 2432S024R 2.4-inch board with an ILI9341 320x240 panel, XPT2046
-resistive touch controller, onboard microSD slot, and GPIO26 audio output.
-No external controller is required.
+CYD build). It targets the ESP32 2432S024R 2.4-inch board with an ILI9341
+320x240 panel, XPT2046 resistive touch controller, onboard microSD slot, and
+GPIO26 audio output. No external controller is required.
+
+**Launcher-safe installation:** the CYD build is compiled with size optimization
+and the release application image is checked against a strict 1 MiB limit.
+The build deliberately does not replace Launcher's bootloader or partition table.
+Do not use the normal Web Flash installer for CYD: it writes those system regions.
+Install the application using the Launcher serial flasher described below.
 
 **TFT_eSPI setup:** copy `User_Setups/CYD/User_Setup.h` into the
 `TFT_eSPI` library folder as `User_Setup.h`. The profile uses the ILI9341
@@ -325,6 +330,40 @@ adjust `CYD_TOUCH_X_MIN`, `CYD_TOUCH_X_MAX`, `CYD_TOUCH_Y_MIN`, and
 
 The onboard SD interface uses GPIO 23 (MOSI), 19 (MISO), 18 (SCLK), and 5
 (CS). Put `.nes` files in the root of a FAT32 microSD card.
+
+### Install CYD firmware without replacing Launcher
+
+This repository's normal Web Flash manifests include bootloader and partition-table
+writes. They are not safe for a board running Launcher 3.1.0. The CYD option is
+therefore disabled in the Web Flash UI; use Launcher's serial installer instead.
+
+1. Build the CYD release image (the `debug_off` build). The image must be no larger
+   than 1 MiB; CI enforces this.
+2. Connect the CYD over USB and close serial monitors. Put the board in its normal
+   Launcher serial-flasher mode.
+3. From the directory containing Launcher's `serial_flasher.py`, run:
+
+   ```powershell
+   py serial_flasher.py -f "PATH\\TO\\Anemoia-ESP32.ino.bin" -p COM4 -n Anemoia-ESP32
+   ```
+
+   Replace the file path if needed. Use the COM port shown by Windows Device Manager.
+   **Do not add `--overwrite`.** Without that option, Launcher's installer creates
+   a new application slot instead of replacing an existing slot. Do not use
+   `esptool erase_flash`, a merged image, or a normal Web Flash manifest.
+4. Return to Launcher's app list and launch **Anemoia-ESP32**.
+
+The Launcher 3.1.0 layout previously identified on this board has the `test`
+application at `0x010000` (size `0x150000`), SPIFFS at `0x160000`, and
+`cydos0` at `0x180000`. The Launcher installer manages the slot placement;
+do not manually write those offsets. The CYD build also bypasses LittleFS entirely
+so it does not format or write to Launcher's shared SPIFFS partition.
+
+Touch calibration runs automatically when `/anemoia.touch` is not present on the
+FAT32 ROM microSD card. Tap the four crosshairs in order. Calibration is saved on
+that card and reused on later launches. To recalibrate, delete `/anemoia.touch`
+from the card and start the app again. Calibration data is stored on the SD card,
+not in Launcher's flash partitions.
 
 ### Custom-made PCBs
 The schematics, PCB design files, enclosures, and 3D models are available in the `/hardware` and `/3d-model` folder.
