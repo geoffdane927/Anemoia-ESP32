@@ -1,9 +1,8 @@
 #ifndef CONFIG_CYD_H
 #define CONFIG_CYD_H
 
-// Uncomment #define FRAMESKIP // ILI9341 is 40MHz: preserve 60Hz emulation, present alternate frames if you are using less than 80MHz display SPI frequency
-// This will skip displaying every other frame (effectively displaying 30 FPS)
-#define FRAMESKIP
+// For the CYD ILI9341, build with -DFRAMESKIP at 40MHz. The emulator still
+// runs at NTSC speed; only alternate display transfers are presented.
 
 #include "src/ControllerTypes.h"
 // Controller Configuration
