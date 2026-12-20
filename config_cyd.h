@@ -15,6 +15,19 @@
     CT_TOUCH // integrated XPT2046 touchscreen controls; no external controller needed
             // https://github.com/jethomson/SerialGameControllerAdapter
 
+#ifndef CYD_TOUCH_X_MIN
+#define CYD_TOUCH_X_MIN 250
+#endif
+#ifndef CYD_TOUCH_X_MAX
+#define CYD_TOUCH_X_MAX 3850
+#endif
+#ifndef CYD_TOUCH_Y_MIN
+#define CYD_TOUCH_Y_MIN 250
+#endif
+#ifndef CYD_TOUCH_Y_MAX
+#define CYD_TOUCH_Y_MAX 3850
+#endif
+
 // Screen Configuration
 #define TFT_BACKLIGHT_ENABLE
 #define TFT_BACKLIGHT_PIN 21
