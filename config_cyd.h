@@ -26,9 +26,8 @@
 // Screen Configuration
 #define TFT_BACKLIGHT_ENABLE
 #define TFT_BACKLIGHT_PIN 21
-// TFT_eSPI rotation 1 is the CYD's 320x240 landscape orientation.
-// Keep this value consistent with the runtime setup and touch coordinate map.
-#define SCREEN_ROTATION   1
+// Keep the original CYD landscape orientation; display rotation is applied once by setup().
+#define SCREEN_ROTATION   3
 #define SCREEN_SWAP_BYTES
 
 // MicroSD card module Pins
