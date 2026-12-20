@@ -312,8 +312,7 @@ display-bandwidth compromise, not a slowdown of the NES CPU/APU timing.
 **Touch controls (landscape rotation 1):**
 - Left edge: Up / Left / Right / Down (upper / middle-left / middle-right / lower zones)
 - Right edge: A (upper half) / B (lower half)
-- Top edge: Select (left half) / Start (right half)
-- Start + Select opens the in-game pause menu, as with a physical controller.
+- Top-center strip: Select on the left / Start on the right; tap the **MENU** label in the middle to pause.
 
 In Web Flash, choose the CYD firmware preset whose controller is **touch**.
 The XPT2046 is bit-banged on its dedicated CYD pins: CS 33, IRQ 36,
