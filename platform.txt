@@ -32,7 +32,7 @@ compiler.sdk.path.windows={tools.esp32-arduino-libs.path}\{build.mcu}
 
 # EXPERIMENTAL feature: optimization flags
 #  - this is alpha and may be subject to change without notice
-compiler.optimization_flags=-Ofast -ffunction-sections -fdata-sections -funroll-loops -fjump-tables -ftree-switch-conversion -fno-tree-vectorize -frename-registers -fno-plt -flto -mlongcalls
+compiler.optimization_flags=-Ofast -ffunction-sections -fdata-sections -funroll-loops -fjump-tables -ftree-switch-conversion -fno-tree-vectorize -frename-registers -fno-plt -fno-unwind-tables -fno-asynchronous-unwind-tables -flto -mlongcalls
 compiler.optimization_flags.release=-Ofast -ffunction-sections -fdata-sections -funroll-loops -fjump-tables -ftree-switch-conversion -fno-tree-vectorize -frename-registers -fno-plt -flto -mlongcalls
 compiler.optimization_flags.debug=-Og -g3
 
