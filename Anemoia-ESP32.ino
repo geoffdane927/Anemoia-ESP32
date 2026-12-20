@@ -75,22 +75,10 @@ void setup()
 
     // Initialize TFT screen
     screen.begin();
-#if defined(CHEAP_YELLOW_DISPLAY_CONF)
-    // Rotation 1 is the known 320x240 landscape orientation for this CYD.
-    // Apply it before any drawing or address-window setup, then verify the
-    // geometry instead of trusting the runtime config's stale value.
-    runtime_config.rotation = 1;
-    screen.setRotation(1);
-    delay(20);
-    if (screen.width() != 320 || screen.height() != 240)
-    {
-        // Re-apply after TFT_eSPI has completed its controller startup.
-        screen.setRotation(1);
-        delay(20);
-    }
-#else
+// Apply the configured orientation exactly once, before opening a TFT
+    // write transaction. The touch driver must never change LCD rotation.
     screen.setRotation(runtime_config.rotation);
-#endif
+    delay(20);
     #ifndef DISABLE_DMA
     screen.initDMA();
     #endif
@@ -114,22 +102,20 @@ void setup()
     initCompositeVideo();
 #endif
 
-    // Initialize microsd card
+    // Initialize the controller before SD. Touch calibration is a display /
+    // controller operation and must still run when no ROM card is inserted.
+    initController(runtime_config.controller_type);
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    touchControllerCalibrate(&screen);
+    screen.fillScreen(BG_COLOR);
+#endif
+
+    // SD is only needed for ROMs and settings, never for touch calibration.
     if (!initSD())
         while (true);
 
 #ifndef COMPOSITE_VIDEO
     ui.initializeSettings();
-#endif
-
-    // Setup buttons
-    initController(runtime_config.controller_type);
-#if defined(CHEAP_YELLOW_DISPLAY_CONF)
-    // The CYD touchscreen must be calibrated on every boot. Do not load a
-    // stored calibration: panel alignment and touch readings can vary between
-    // power cycles, and the user explicitly needs a visible calibration pass.
-    touchControllerCalibrate(&screen);
-    screen.fillScreen(BG_COLOR);
 #endif
 }
 
