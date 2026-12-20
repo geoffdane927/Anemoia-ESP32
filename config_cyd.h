@@ -2,7 +2,7 @@
 #define CONFIG_CYD_H
 
 // For the CYD ILI9341, build with -DFRAMESKIP at 40MHz. The emulator still
-// runs at NTSC speed; only alternate display transfers are presented.
+// runs at NTSC speed; only alternate complete frames are presented.
 
 #include "src/ControllerTypes.h"
 // Controller Configuration
