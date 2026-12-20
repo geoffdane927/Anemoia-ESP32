@@ -175,6 +175,7 @@ void touchControllerCalibrate(TFT_eSPI* tft)
     tft->setTextColor(TFT_GREEN, TFT_BLACK);
     tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
     delay(700);
+    tft->setTextDatum(TL_DATUM); // Restore the UI's normal top-left text origin.
 }
 
 uint8_t touchControllerRead()
