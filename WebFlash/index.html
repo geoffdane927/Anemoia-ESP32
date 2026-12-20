@@ -58,6 +58,7 @@
         <label title="Super Nintendo"><input type="radio" name="controller" value="snes">SNES Controller</label>
         <label title="PlayStation 1 and 2"><input type="radio" name="controller" value="psx">PSX Controller</label>
         <label title="Send input from a WebSerial webpage or a separate controller adapter device"><input type="radio" name="controller" value="uart">Serial Port Controller</label>
+        <label title="Use the CYD 2.4-inch integrated XPT2046 touchscreen"><input type="radio" name="controller" value="touch">CYD Touchscreen</label>
       </p>
     </div>
 
@@ -229,7 +230,7 @@
 
       const container = document.getElementById("controllerOption");
       const options = container.querySelectorAll("input");
-      const cyd_options = new Set(["no_controller", "nes", "uart"]);
+      const cyd_options = new Set(["no_controller", "nes", "uart", "touch"]);
       options.forEach(option => {
         if (isCyd && !cyd_options.has(option.value)) {
           option.parentElement.style.display = "none";
