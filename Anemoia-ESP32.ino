@@ -126,6 +126,7 @@ IRAM_ATTR void emulate()
 #else
     ui.loadEmulatorSettings(&nes);
     nes.connectScreen(&screen);
+    ui.drawTouchControls();
     screen.setAddrWindow(32, 0, 256, 240);
 #endif
     nes.insertCartridge(cart);
