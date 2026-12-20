@@ -129,7 +129,12 @@ jobs:
           [ "${{ matrix.device }}"      = "module"     ]        && DEFINES="$DEFINES -DMODULE_BASED_PCB_CONF"
           [ "${{ matrix.device }}"      = "discrete"   ]        && DEFINES="$DEFINES -DDISCRETE_PCB_CONF"
           [ "${{ matrix.screen_freq }}" = "screen_freq_40MHz" ] && DEFINES="$DEFINES -DFRAMESKIP" || DEFINES="$DEFINES -UFRAMESKIP"
-          PLATFORM_FLAGS="-DOPTIMIZATION_FLAGS -Ofast -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -funroll-loops -fno-tree-vectorize -frename-registers -fno-plt -flto"
+          if [ "${{ matrix.device }}" = "cyd" ]; then
+            # Size-first CYD build; LTO and section GC remain enabled.
+            PLATFORM_FLAGS="-Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-plt -flto"
+          else
+            PLATFORM_FLAGS="-DOPTIMIZATION_FLAGS -Ofast -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -funroll-loops -fno-tree-vectorize -frename-registers -fno-plt -flto"
+          fi
 
           echo "DEFINES=$DEFINES" >> $GITHUB_ENV
           echo "PLATFORM_FLAGS=$PLATFORM_FLAGS" >> $GITHUB_ENV
@@ -219,6 +224,15 @@ jobs:
             --build-property "compiler.c.extra_flags=${{ env.PLATFORM_FLAGS }} ${{ env.DEFINES }}" \
             --output-dir build/$VARIANT \
             .
+
+      - name: Enforce 1 MiB CYD application limit
+        if: matrix.device == 'cyd' && matrix.debug == 'debug_off'
+        run: |
+          VARIANT="${{ matrix.device }}-${{ matrix.display }}-${{ matrix.swap }}-${{ matrix.screen_freq }}-${{ matrix.debug }}"
+          FIRMWARE=$(find "build/$VARIANT" -maxdepth 1 -name "*.ino.bin" ! -name "*.merged.bin" ! -name "*.bootloader.bin" ! -name "*.partitions.bin" | head -n1)
+          SIZE=$(stat -c%s "$FIRMWARE")
+          echo "CYD application image: $SIZE bytes (limit: 1048576)"
+          test "$SIZE" -le 1048576 || { echo "CYD app exceeds the 1 MiB target"; exit 1; }
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
