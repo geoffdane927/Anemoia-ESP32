@@ -83,10 +83,15 @@ void touchControllerCalibrate(TFT_eSPI *tft) {
     Calibration c={CAL_MAGIC,rx[0],rx[0],ry[0],ry[0]};
     for(uint8_t i=1;i<4;i++){c.xMin=min(c.xMin,rx[i]);c.xMax=max(c.xMax,rx[i]);c.yMin=min(c.yMin,ry[i]);c.yMax=max(c.yMax,ry[i]);}
     if(c.xMax-c.xMin>500&&c.yMax-c.yMin>500) {
-        cal=c; SD.remove(CAL_FILE); File f=SD.open(CAL_FILE,FILE_WRITE);
-        if(f){f.write((const uint8_t*)&cal,sizeof(cal));f.close();}
-        tft->fillScreen(TFT_BLACK);tft->setTextColor(TFT_GREEN,TFT_BLACK);
-        tft->drawCentreString("Calibration saved to SD",160,105,2);delay(700);
+        cal=c;
+        SD.remove(CAL_FILE);
+        File f=SD.open(CAL_FILE,FILE_WRITE);
+        bool saved=false;
+        if(f){saved=f.write((const uint8_t*)&cal,sizeof(cal))==sizeof(cal);f.close();}
+        tft->fillScreen(TFT_BLACK);
+        tft->setTextColor(saved?TFT_GREEN:TFT_RED,TFT_BLACK);
+        tft->drawCentreString(saved?"Calibration saved to SD":"SD save failed",160,105,2);
+        delay(900);
     } else {
         tft->fillScreen(TFT_BLACK);tft->setTextColor(TFT_RED,TFT_BLACK);
         tft->drawCentreString("Calibration failed",160,95,2);
