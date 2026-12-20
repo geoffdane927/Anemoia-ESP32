@@ -1,8 +1,9 @@
 #ifndef CONFIG_CYD_H
 #define CONFIG_CYD_H
 
-// For the CYD ILI9341, build with -DFRAMESKIP at 40MHz. The emulator still
-// runs at NTSC speed; only alternate complete frames are presented.
+// The 2.4-inch CYD clone uses an ILI9341 at 40MHz. Skip alternate complete
+// display frames while keeping CPU/PPU/APU emulation at NTSC speed.
+#define FRAMESKIP
 
 #include "src/ControllerTypes.h"
 // Integrated XPT2046 touchscreen is the default input. CT_NES and CT_UART
