@@ -1,7 +1,7 @@
 #ifndef CONFIG_CYD_H
 #define CONFIG_CYD_H
 
-// Uncomment #define FRAMESKIP if you are using less than 80MHz display SPI frequency
+// Uncomment #define FRAMESKIP // ILI9341 is 40MHz: preserve 60Hz emulation, present alternate frames if you are using less than 80MHz display SPI frequency
 // This will skip displaying every other frame (effectively displaying 30 FPS)
 #define FRAMESKIP
 
@@ -13,7 +13,7 @@
 // #define CONTROLLER_TYPE CT_NC  // no input device, always outputs 0x00 so code operates properly
 // when a controller is not connected.
 #define CONTROLLER_TYPE                                                                            \
-    CT_UART // reads button presses over USB to serial connection or a dedicated UART
+    CT_TOUCH // integrated XPT2046 touchscreen controls; no external controller needed
             // https://github.com/jethomson/SerialGameControllerAdapter
 
 // Screen Configuration
