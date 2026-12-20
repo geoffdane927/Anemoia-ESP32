@@ -26,7 +26,9 @@
 // Screen Configuration
 #define TFT_BACKLIGHT_ENABLE
 #define TFT_BACKLIGHT_PIN 21
-#define SCREEN_ROTATION   1 // Screen orientation: 1 or 3 (1 = landscape, 3 = landscape flipped)
+// Rotation 3 is the required 320x240 landscape orientation for this CYD.
+// Rotation 1 leaves this clone in portrait and clips the 256x240 NES viewport.
+#define SCREEN_ROTATION   3
 #define SCREEN_SWAP_BYTES
 
 // MicroSD card module Pins
@@ -60,13 +62,11 @@
 
 // Unused PS1/PS2 controller pins (set to -1 for CYD)
 #define CONTROLLER_PSX_DATA      -1
-#define CONTROLLER_PSX_COMMAND   -1
+#define CONTROLLER_PSX_COMMAND  -1
 #define CONTROLLER_PSX_ATTENTION -1
 #define CONTROLLER_PSX_CLK       -1
 
 // For Serial1 connection to receive button presses from a separate controller adapter device.
-// Using a controller adapter allows for easier wiring and makes it possible to use bluetooth
-// controllers.
 #define CONTROLLER_UART_TX       27
 #define CONTROLLER_UART_RX       22
 
@@ -74,17 +74,7 @@
 // 0 = GPIO25, 1 = GPIO26
 #define DAC_PIN                  1
 
-// #define DEBUG // Uncomment this line if you want debug prints from serial
+// #define DEBUG
 // #define ENABLE_PROFILING
-
-// When DEMO_MODE_UNLOCKED is defined, if no user input is detected on the ROMs menu within five
-// seconds, then a random game is selected and shown for two minutes. Next the ESP32 is restarted,
-// the ROMs menu is skipped, and a new random game is shown for two minutes. Repeat.
-// Skipping the ROMs menu results in a cleaner demo mode since the transition from showing one game
-// demo to the next is not interrupted.
-// *** To see the ROMs menu again press the hardware reset button. ***
-// If user input is detected during the game demo, then the game can be played normally and the two
-// minute demo time limit is turned off.
-// #define DEMO_MODE_UNLOCKED
 
 #endif
