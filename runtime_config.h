@@ -45,19 +45,15 @@ inline RuntimeConfig loadConfig()
     // the alternative is to erase the entire flash before starting development
     // return cfg;
 
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    // Launcher owns the shared SPIFFS partition. CYD app slots must not mount,
+    // format, or modify it; CYD settings live on the ROM SD card instead.
+    return cfg;
+#else
     if (!LittleFS.begin())
     {
-        LOG("LittleFS mount failed, attempting format...");
-        if (!LittleFS.format())
-        {
-            LOG("LittleFS.format() failed");
-            return cfg;
-        }
-        if (!LittleFS.begin())
-        {
-            LOG("LittleFS mount failed after format, using defines in config.h");
-            return cfg;
-        }
+        LOG("LittleFS mount failed; using compile-time defaults without formatting");
+        return cfg;
     }
     LOG("LittleFS mounted");
     fs::File f = LittleFS.open("/runtime_config.bin", "r");
@@ -80,6 +76,7 @@ inline RuntimeConfig loadConfig()
     LOGF("runtime_config.demo_mode:  %d\n", cfg.demo_mode);
     LOGF("runtime_config.invert:     %d\n", cfg.invert);
     return cfg;
+#endif
 }
 
 #endif
