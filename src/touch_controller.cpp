@@ -1,17 +1,9 @@
 #include "touch_controller.h"
 #include <Arduino.h>
-#include <SD.h>
 #include <TFT_eSPI.h>
+#include <math.h>
 #include "../config.h"
-#include "../runtime_config.h"
 #include "controller.h"
-
-#ifndef CYD_TOUCH_X_MIN
-#define CYD_TOUCH_X_MIN 250
-#define CYD_TOUCH_X_MAX 3850
-#define CYD_TOUCH_Y_MIN 250
-#define CYD_TOUCH_Y_MAX 3850
-#endif
 
 extern RuntimeConfig runtime_config;
 
@@ -23,15 +15,15 @@ extern RuntimeConfig runtime_config;
 #define CYD_TOUCH_MISO 39
 #endif
 
-// Calibration is intentionally volatile: the user is prompted on every boot.
+// A full affine transform is fitted from all four measured screen corners.
+// This handles swapped axes, either axis being reversed, and small panel skew.
 struct Calibration
 {
-    uint16_t rawXTop, rawXBottom, rawYLeft, rawYRight;
+    float screenX[3];
+    float screenY[3];
 };
 
-static Calibration cal = {
-    CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX
-};
+static Calibration cal = {};
 
 static uint8_t transferByte(uint8_t value)
 {
@@ -57,9 +49,16 @@ static uint16_t readAxis(uint8_t command)
     return (value >> 3) & 0x0FFF;
 }
 
+// Do not gate touch input on PENIRQ. On some CYD revisions GPIO36 is not
+// pulled up reliably, so the old IRQ-only test made every calibration wait
+// forever even though the XPT2046 was returning coordinates. Z1/Z2 provide
+// an independent, controller-level contact/pressure test.
 static bool readRaw(uint16_t& x, uint16_t& y)
 {
-    if (digitalRead(CYD_TOUCH_IRQ) == HIGH) return false;
+    const uint16_t z1 = readAxis(0xB0);
+    const uint16_t z2 = readAxis(0xC0);
+    const int pressure = (int)z1 + 4095 - (int)z2;
+    if (z1 < 20 || z2 > 4075 || pressure < 100) return false;
 
     uint32_t sumX = 0;
     uint32_t sumY = 0;
@@ -82,110 +81,178 @@ void touchControllerBegin()
     pinMode(CYD_TOUCH_MOSI, OUTPUT);
     digitalWrite(CYD_TOUCH_MOSI, LOW);
     pinMode(CYD_TOUCH_MISO, INPUT);
+    // PENIRQ is intentionally not used as the contact detector.
     pinMode(CYD_TOUCH_IRQ, INPUT);
+}
+
+// Solve the least-squares affine transform from four raw touch points to
+// their known display coordinates. Gaussian elimination avoids assumptions
+// about which raw axis corresponds to the screen's horizontal direction.
+static bool solveAffine(const uint16_t rawX[4], const uint16_t rawY[4],
+                        const int targetX[4], const int targetY[4],
+                        Calibration& result)
+{
+    double m[3][4] = {};
+    for (int i = 0; i < 4; ++i)
+    {
+        const double v[3] = { (double)rawX[i], (double)rawY[i], 1.0 };
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int col = 0; col < 3; ++col) m[row][col] += v[row] * v[col];
+            m[row][3] += v[row] * targetX[i];
+        }
+    }
+
+    double n[3][4] = {};
+    for (int i = 0; i < 4; ++i)
+    {
+        const double v[3] = { (double)rawX[i], (double)rawY[i], 1.0 };
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int col = 0; col < 3; ++col) n[row][col] += v[row] * v[col];
+            n[row][3] += v[row] * targetY[i];
+        }
+    }
+
+    auto solve = [](double a[3][4], float out[3]) -> bool
+    {
+        for (int col = 0; col < 3; ++col)
+        {
+            int pivot = col;
+            for (int row = col + 1; row < 3; ++row)
+                if (fabs(a[row][col]) > fabs(a[pivot][col])) pivot = row;
+            if (fabs(a[pivot][col]) < 1e-8) return false;
+            if (pivot != col)
+                for (int k = col; k < 4; ++k)
+                {
+                    double temp = a[col][k];
+                    a[col][k] = a[pivot][k];
+                    a[pivot][k] = temp;
+                }
+            const double divisor = a[col][col];
+            for (int k = col; k < 4; ++k) a[col][k] /= divisor;
+            for (int row = 0; row < 3; ++row)
+            {
+                if (row == col) continue;
+                const double factor = a[row][col];
+                for (int k = col; k < 4; ++k) a[row][k] -= factor * a[col][k];
+            }
+        }
+        for (int i = 0; i < 3; ++i) out[i] = (float)a[i][3];
+        return true;
+    };
+
+    if (!solve(m, result.screenX) || !solve(n, result.screenY)) return false;
+
+    // Reject bad/noisy captures rather than silently accepting a broken map.
+    for (int i = 0; i < 4; ++i)
+    {
+        const float x = result.screenX[0] * rawX[i] +
+                        result.screenX[1] * rawY[i] + result.screenX[2];
+        const float y = result.screenY[0] * rawX[i] +
+                        result.screenY[1] * rawY[i] + result.screenY[2];
+        if (fabs(x - targetX[i]) > 38.0f || fabs(y - targetY[i]) > 38.0f)
+            return false;
+    }
+    return true;
 }
 
 void touchControllerCalibrate(TFT_eSPI* tft)
 {
-    // Always establish the display geometry before drawing calibration
-    // targets. This board's panel is physically 240x320; rotation 1 exposes
-    // the complete 320x240 landscape framebuffer.
-    tft->setRotation(1);
-    delay(50);
     const int screenW = tft->width();
     const int screenH = tft->height();
+    const int targetX[4] = { 24, screenW - 25, screenW - 25, 24 };
+    const int targetY[4] = { 50, 50, screenH - 25, screenH - 25 };
+
     tft->fillScreen(TFT_BLACK);
     tft->setTextDatum(MC_DATUM);
     tft->setTextColor(TFT_WHITE, TFT_BLACK);
 
     if (screenW != 320 || screenH != 240)
     {
-        tft->drawCentreString("LCD orientation error", screenW / 2, screenH / 2 - 12, 2);
-        tft->drawCentreString("Expected 320 x 240", screenW / 2, screenH / 2 + 12, 1);
-        // Do not continue into a clipped calibration or game screen.
+        tft->drawCentreString("Display geometry mismatch", screenW / 2, screenH / 2 - 12, 2);
+        tft->drawCentreString("Expected landscape 320 x 240", screenW / 2, screenH / 2 + 12, 1);
         while (true) delay(1000);
     }
 
-    const int pointX[4] = { 22, screenW - 23, screenW - 23, 22 };
-    const int pointY[4] = { 22, 22, screenH - 23, screenH - 23 };
-    uint16_t rawX[4] = {};
-    uint16_t rawY[4] = {};
-
-    tft->drawCentreString("Touch calibration", screenW / 2, 7, 2);
-    tft->drawCentreString("Tap each cross as it appears", screenW / 2, 30, 1);
-    tft->drawCentreString("Calibration runs every boot", screenW / 2, 45, 1);
-
-    uint16_t x = 0;
-    uint16_t y = 0;
-    // Wait for any contact from startup to be released.
-    while (readRaw(x, y)) delay(5);
-
-    for (uint8_t point = 0; point < 4; point++)
+    uint16_t x = 0, y = 0;
+    for (;;)
     {
-        tft->fillRect(0, 60, screenW, screenH - 60, TFT_BLACK);
-        tft->drawCentreString("Tap the cross", screenW / 2, 42, 1);
-        tft->drawFastHLine(pointX[point] - 12, pointY[point], 25, TFT_YELLOW);
-        tft->drawFastVLine(pointX[point], pointY[point] - 12, 25, TFT_YELLOW);
-        tft->drawCircle(pointX[point], pointY[point], 6, TFT_WHITE);
+        uint16_t rawX[4] = {};
+        uint16_t rawY[4] = {};
 
-        while (!readRaw(x, y)) delay(5);
-        uint32_t sumX = 0;
-        uint32_t sumY = 0;
-        uint8_t samples = 0;
-        while (samples < 16)
+        tft->fillScreen(TFT_BLACK);
+        tft->drawCentreString("Touch calibration", screenW / 2, 8, 2);
+        tft->drawCentreString("Tap the four crosses", screenW / 2, 27, 1);
+        tft->drawCentreString("Hold briefly, then release", screenW / 2, 39, 1);
+
+        // Ignore a finger that was already touching the panel at boot.
+        while (readRaw(x, y)) delay(8);
+
+        for (uint8_t point = 0; point < 4; ++point)
         {
-            if (readRaw(x, y))
+            tft->drawFastHLine(targetX[point] - 12, targetY[point], 25, TFT_YELLOW);
+            tft->drawFastVLine(targetX[point], targetY[point] - 12, 25, TFT_YELLOW);
+            tft->drawCircle(targetX[point], targetY[point], 6, TFT_WHITE);
+
+            while (!readRaw(x, y)) delay(8);
+
+            // Wait briefly for the finger to settle, then collect independent
+            // readings while contact pressure remains valid.
+            delay(80);
+            uint32_t sumX = 0, sumY = 0;
+            uint8_t samples = 0;
+            while (samples < 24)
             {
-                sumX += x;
-                sumY += y;
-                samples++;
+                if (readRaw(x, y))
+                {
+                    sumX += x;
+                    sumY += y;
+                    ++samples;
+                }
+                delay(5);
             }
-            delay(4);
+            rawX[point] = sumX / samples;
+            rawY[point] = sumY / samples;
+
+            tft->fillCircle(targetX[point], targetY[point], 4, TFT_GREEN);
+            while (readRaw(x, y)) delay(8);
+            delay(150);
         }
 
-        rawX[point] = sumX / samples;
-        rawY[point] = sumY / samples;
-        tft->fillCircle(pointX[point], pointY[point], 4, TFT_GREEN);
-        while (readRaw(x, y)) delay(5);
-        delay(200);
-    }
+        Calibration candidate = {};
+        if (solveAffine(rawX, rawY, targetX, targetY, candidate))
+        {
+            cal = candidate;
+            tft->fillScreen(TFT_BLACK);
+            tft->setTextColor(TFT_GREEN, TFT_BLACK);
+            tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
+            delay(650);
+            tft->setTextDatum(TL_DATUM);
+            tft->setTextColor(TFT_WHITE, TFT_BLACK);
+            return;
+        }
 
-    Calibration candidate = {
-        (uint16_t)(((uint32_t)rawX[0] + rawX[1]) / 2),
-        (uint16_t)(((uint32_t)rawX[2] + rawX[3]) / 2),
-        (uint16_t)(((uint32_t)rawY[0] + rawY[3]) / 2),
-        (uint16_t)(((uint32_t)rawY[1] + rawY[2]) / 2)
-    };
-
-    if (abs((int)candidate.rawXBottom - (int)candidate.rawXTop) < 500 ||
-        abs((int)candidate.rawYRight - (int)candidate.rawYLeft) < 500)
-    {
+        // A bad capture is retried in-place. The previous implementation
+        // permanently halted here and forced a reboot after a single miss.
         tft->fillScreen(TFT_BLACK);
         tft->setTextColor(TFT_RED, TFT_BLACK);
-        tft->drawCentreString("Calibration failed", screenW / 2, screenH / 2 - 10, 2);
+        tft->drawCentreString("Calibration did not read", screenW / 2, screenH / 2 - 12, 2);
         tft->setTextColor(TFT_WHITE, TFT_BLACK);
-        tft->drawCentreString("Restart and try again", screenW / 2, screenH / 2 + 15, 1);
-        while (true) delay(1000);
+        tft->drawCentreString("Starting again - tap carefully", screenW / 2, screenH / 2 + 12, 1);
+        delay(1200);
     }
-
-    // No calibration file is read or written. The four fresh measurements
-    // are used for this boot only, guaranteeing the prompt on the next boot.
-    cal = candidate;
-    tft->fillScreen(TFT_BLACK);
-    tft->setTextColor(TFT_GREEN, TFT_BLACK);
-    tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
-    delay(700);
-    tft->setTextDatum(TL_DATUM); // Restore the UI's normal top-left text origin.
 }
 
 uint8_t touchControllerRead()
 {
-    uint16_t rawX = 0;
-    uint16_t rawY = 0;
+    uint16_t rawX = 0, rawY = 0;
     if (!readRaw(rawX, rawY)) return 0;
 
-    int x = constrain(map((long)rawY, cal.rawYLeft, cal.rawYRight, 0, 319), 0, 319);
-    int y = constrain(map((long)rawX, cal.rawXTop, cal.rawXBottom, 0, 239), 0, 239);
+    const int x = constrain((int)lroundf(cal.screenX[0] * rawX +
+                                         cal.screenX[1] * rawY + cal.screenX[2]), 0, 319);
+    const int y = constrain((int)lroundf(cal.screenY[0] * rawX +
+                                         cal.screenY[1] * rawY + cal.screenY[2]), 0, 239);
 
     uint8_t state = 0;
     if (x < 48)
