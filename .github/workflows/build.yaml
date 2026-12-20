@@ -339,7 +339,7 @@ jobs:
           mkdir -p WebFlash/manifests
           mkdir -p WebFlash/configs
 
-          CONTROLLERS="no_controller gpio nes snes psx uart"
+          CONTROLLERS="no_controller gpio nes snes psx uart touch"
           ROTATIONS="rotation1 rotation3"
           SD_FREQS="sd_freq_80MHz sd_freq_40MHz sd_freq_1MHz"
           DACPINS="dac_gpio25 dac_gpio26"
@@ -369,7 +369,7 @@ jobs:
             DEMO_MODE_LIST="$DEMO_MODES"
 
             if [ "$DEVICE" = "cyd" ]; then
-              CONTROLLER_LIST="no_controller nes uart"
+              CONTROLLER_LIST="no_controller nes uart touch"
               DACPIN_LIST="dac_gpio26"
               BACKLIGHT_LIST="backlight_on"
             elif [ "$DEVICE" = "module" ]; then
@@ -408,6 +408,7 @@ jobs:
                             snes) CONTROLLER_VAL=2 ;;
                             psx) CONTROLLER_VAL=3 ;;
                             uart) CONTROLLER_VAL=4 ;;
+                            touch) CONTROLLER_VAL=5 ;;
                           esac
 
                           case "$SD_FREQ" in
