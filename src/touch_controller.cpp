@@ -1,6 +1,7 @@
 #include "touch_controller.h"
 #include <Arduino.h>
 #include "../config.h"
+#include "controller.h"
 
 #ifndef CYD_TOUCH_CS
 #define CYD_TOUCH_CS 33
