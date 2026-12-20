@@ -73,7 +73,8 @@ void setup()
     if (runtime_config.backlight) initBacklight();
     setupI2SDAC();
 
-    // Initialize TFT screen. The CYD panel is physically landscape even
+    // Initialize TFT screen. Keep this guard in sync with config_cyd.h: normal landscape is rotation 1.
+    // The CYD panel is physically landscape even
     // though its native controller geometry is 240x320. Explicitly request
     // landscape before any UI/touch code can cache screen coordinates.
     screen.begin();
