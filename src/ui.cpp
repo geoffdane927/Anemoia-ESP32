@@ -327,6 +327,7 @@ void UI::pauseMenu(Nes* nes)
                 case Resume:
                     screen->fillScreen(TFT_BLACK);
                     screen->startWrite();
+                    drawTouchControls();
                     paused = false;
                     return;
 
@@ -359,6 +360,7 @@ void UI::pauseMenu(Nes* nes)
                     nes->reset();
                     screen->fillScreen(TFT_BLACK);
                     screen->startWrite();
+                    drawTouchControls();
                     paused = false;
                     return;
 
@@ -366,6 +368,7 @@ void UI::pauseMenu(Nes* nes)
                     nes->saveState();
                     screen->fillScreen(TFT_BLACK);
                     screen->startWrite();
+                    drawTouchControls();
                     paused = false;
                     return;
 
@@ -373,6 +376,7 @@ void UI::pauseMenu(Nes* nes)
                     nes->loadState();
                     screen->fillScreen(TFT_BLACK);
                     screen->startWrite();
+                    drawTouchControls();
                     paused = false;
                     return;
 
