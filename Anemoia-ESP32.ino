@@ -214,7 +214,7 @@ IRAM_ATTR void emulate()
                 vTaskResume(apu_task_handle);
                 next_frame = esp_timer_get_time() + FRAME_TIME;
                 nes.setController(0);
-                screen.setAddrWindow(32, 0, 256, 240);
+                screen.setAddrWindow((screen.width() - 256) / 2, (screen.height() - 240) / 2, 256, 240);
             }
 #else
             if (!cv_paused)
