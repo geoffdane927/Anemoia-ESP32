@@ -26,15 +26,17 @@ extern RuntimeConfig runtime_config;
 // Version 2 deliberately uses a new filename and magic value. This forces a
 // fresh calibration after installing the landscape-orientation firmware,
 // instead of silently reusing a calibration made in portrait orientation.
-static constexpr uint32_t CAL_MAGIC = 0x43414C32;
-static constexpr char CAL_FILE[] = "/anemoia.touch.v2";
-static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v2.tmp";
+static constexpr uint32_t CAL_MAGIC = 0x43414C33;
+static constexpr char CAL_FILE[] = "/anemoia.touch.v3";
+static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v3.tmp";
 
 struct __attribute__((packed)) Calibration
 {
     uint32_t magic;
     uint8_t rotation;
-    uint16_t xMin, xMax, yMin, yMax;
+    // Raw touchscreen values measured at the four screen edges. Keeping
+    // endpoint direction (rather than only min/max) handles mirrored panels.
+    uint16_t rawXTop, rawXBottom, rawYLeft, rawYRight;
 };
 
 static Calibration cal = {
@@ -104,7 +106,8 @@ static bool loadCal()
     file.close();
 
     if (!valid || loaded.magic != CAL_MAGIC || loaded.rotation != runtime_config.rotation ||
-        loaded.xMax - loaded.xMin < 500 || loaded.yMax - loaded.yMin < 500)
+        abs((int)loaded.rawXBottom - (int)loaded.rawXTop) < 500 ||
+        abs((int)loaded.rawYRight - (int)loaded.rawYLeft) < 500)
     {
         return false;
     }
@@ -166,20 +169,20 @@ void touchControllerCalibrate(TFT_eSPI* tft)
         delay(150);
     }
 
+    // Average opposing corner samples to get raw values at each screen edge.
+    // This preserves axis direction, so rotation 3 and mirrored touch panels
+    // are handled by calibration itself rather than a hard-coded coordinate flip.
     Calibration candidate = {
-        CAL_MAGIC, runtime_config.rotation,
-        rawX[0], rawX[0], rawY[0], rawY[0]
+        CAL_MAGIC,
+        runtime_config.rotation,
+        (uint16_t)(((uint32_t)rawX[0] + rawX[1]) / 2), // top
+        (uint16_t)(((uint32_t)rawX[2] + rawX[3]) / 2), // bottom
+        (uint16_t)(((uint32_t)rawY[0] + rawY[3]) / 2), // left
+        (uint16_t)(((uint32_t)rawY[1] + rawY[2]) / 2)  // right
     };
 
-    for (uint8_t i = 1; i < 4; i++)
-    {
-        candidate.xMin = min(candidate.xMin, rawX[i]);
-        candidate.xMax = max(candidate.xMax, rawX[i]);
-        candidate.yMin = min(candidate.yMin, rawY[i]);
-        candidate.yMax = max(candidate.yMax, rawY[i]);
-    }
-
-    if (candidate.xMax - candidate.xMin > 500 && candidate.yMax - candidate.yMin > 500)
+    if (abs((int)candidate.rawXBottom - (int)candidate.rawXTop) > 500 &&
+        abs((int)candidate.rawYRight - (int)candidate.rawYLeft) > 500)
     {
         // Write to a temporary file first so an interrupted write cannot leave
         // a partially valid calibration that prevents calibration next boot.
@@ -228,14 +231,8 @@ uint8_t touchControllerRead()
     uint16_t rawY = 0;
     if (!readRaw(rawX, rawY)) return 0;
 
-    int x = constrain(map((long)rawY, cal.yMin, cal.yMax, 0, 319), 0, 319);
-    int y = constrain(map((long)rawX, cal.xMin, cal.xMax, 0, 239), 0, 239);
-
-    if (runtime_config.rotation == 3)
-    {
-        x = 319 - x;
-        y = 239 - y;
-    }
+    int x = constrain(map((long)rawY, cal.rawYLeft, cal.rawYRight, 0, 319), 0, 319);
+    int y = constrain(map((long)rawX, cal.rawXTop, cal.rawXBottom, 0, 239), 0, 239);
 
     uint8_t state = 0;
     if (x < 48)
