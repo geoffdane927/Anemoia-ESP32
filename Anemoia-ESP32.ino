@@ -90,6 +90,18 @@ void setup()
     screen.startWrite();
     screen.invertDisplay(runtime_config.invert);
 
+    // The CYD backlight is deliberately held off while the TFT controller is
+    // initialized. Turn it on immediately after the first clean frame; leaving
+    // it off until emulation starts makes the ROM menu and first-boot
+    // calibration invisible and encourages blind taps.
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    if (runtime_config.backlight)
+    {
+        ledcWrite(TFT_BACKLIGHT_PIN, 255);
+        delay(100);
+    }
+#endif
+
 #else
     initCompositeVideo();
 #endif
