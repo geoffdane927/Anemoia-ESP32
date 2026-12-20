@@ -23,7 +23,7 @@ extern RuntimeConfig runtime_config;
 #define CYD_TOUCH_MISO 39
 #endif
 
-// Version 2 deliberately uses a new filename and magic value. This forces a
+// Version 3 deliberately uses a new filename and magic value. This forces a
 // fresh calibration after installing the landscape-orientation firmware,
 // instead of silently reusing a calibration made in portrait orientation.
 static constexpr uint32_t CAL_MAGIC = 0x43414C33;
@@ -119,7 +119,7 @@ static bool loadCal()
 void touchControllerCalibrate(TFT_eSPI* tft)
 {
     // A valid calibration for this firmware/orientation means this is not the
-    // first boot. A new version uses a new file and therefore calibrates once.
+    // first boot. This firmware version uses its own file and therefore calibrates once.
     if (loadCal()) return;
 
     const int pointX[4] = { 22, 297, 297, 22 };
