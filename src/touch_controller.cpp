@@ -62,7 +62,9 @@ void touchControllerBegin()
     pinMode(CYD_TOUCH_MOSI, OUTPUT);
     digitalWrite(CYD_TOUCH_MOSI, LOW);
     pinMode(CYD_TOUCH_MISO, INPUT);
-    pinMode(CYD_TOUCH_IRQ, INPUT_PULLUP);
+    // GPIO36 is input-only and has no internal pull-up; the CYD touch module
+    // supplies the IRQ idle level externally.
+    pinMode(CYD_TOUCH_IRQ, INPUT);
 }
 
 uint8_t touchControllerRead()
@@ -95,7 +97,11 @@ uint8_t touchControllerRead()
         if (y < 120) state |= (uint8_t)CONTROLLER::A;
         else state |= (uint8_t)CONTROLLER::B;
     } else if (y < 34) {
-        if (x < 160) state |= (uint8_t)CONTROLLER::Select;
+        if (x >= 140 && x <= 180) {
+            // A single center-top tap is the touchscreen equivalent of
+            // Start + Select and opens the pause menu while playing.
+            state |= (uint8_t)CONTROLLER::Start | (uint8_t)CONTROLLER::Select;
+        } else if (x < 160) state |= (uint8_t)CONTROLLER::Select;
         else state |= (uint8_t)CONTROLLER::Start;
     }
     return state;
