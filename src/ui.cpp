@@ -430,6 +430,8 @@ void UI::drawTouchControls()
     screen->drawString("A", 299, 66, 2);
     screen->fillCircle(304, 168, 12, 0xF800);
     screen->drawString("B", 299, 162, 2);
+    screen->fillRect(140, 0, 40, 16, 0x39E7);
+    screen->drawString("MENU", 143, 4, 1);
     screen->setTextColor(TFT_WHITE);
 #endif
 }
