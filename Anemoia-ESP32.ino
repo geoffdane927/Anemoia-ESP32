@@ -73,12 +73,35 @@ void setup()
     if (runtime_config.backlight) initBacklight();
     setupI2SDAC();
 
-    // Initialize TFT screen
+    // Initialize TFT screen. The CYD panel is physically landscape even
+    // though its native controller geometry is 240x320. Explicitly request
+    // landscape before any UI/touch code can cache screen coordinates.
     screen.begin();
-// Apply the configured orientation exactly once, before opening a TFT
-    // write transaction. The touch driver must never change LCD rotation.
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    screen.setRotation(1); // ILI9341 MADCTL: landscape, normal reading direction
+    delay(20);
+    if (screen.width() != 320 || screen.height() != 240)
+    {
+        // Some ILI9341 clones are mounted in the opposite direction.
+        // Try the other landscape orientation, but never continue in portrait.
+        screen.setRotation(3);
+        delay(20);
+    }
+    if (screen.width() != 320 || screen.height() != 240)
+    {
+        screen.fillScreen(TFT_BLACK);
+        screen.setTextDatum(MC_DATUM);
+        screen.setTextColor(TFT_RED, TFT_BLACK);
+        screen.drawCentreString("LCD rotation failed", screen.width() / 2, screen.height() / 2 - 12, 2);
+        screen.setTextColor(TFT_WHITE, TFT_BLACK);
+        screen.drawCentreString("Expected 320 x 240 landscape", screen.width() / 2,
+                                screen.height() / 2 + 12, 1);
+        while (true) delay(1000);
+    }
+#else
     screen.setRotation(runtime_config.rotation);
     delay(20);
+#endif
     #ifndef DISABLE_DMA
     screen.initDMA();
     #endif
