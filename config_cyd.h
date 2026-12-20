@@ -27,7 +27,7 @@
 #define TFT_BACKLIGHT_ENABLE
 #define TFT_BACKLIGHT_PIN 21
 // Keep the original CYD landscape orientation; display rotation is applied once by setup().
-#define SCREEN_ROTATION   3
+#define SCREEN_ROTATION   1
 #define SCREEN_SWAP_BYTES
 
 // MicroSD card module Pins
