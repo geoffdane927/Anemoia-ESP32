@@ -412,6 +412,7 @@ void UI::drawTouchControls()
 #if defined(CHEAP_YELLOW_DISPLAY_CONF)
     // Fixed side-bar legends: the NES picture occupies x=32..287, so the
     // touch targets remain visible without covering the center of the game.
+    screen->setTextColor(TFT_WHITE);
     screen->fillCircle(16, 40, 11, 0x39E7);
     screen->drawString("^", 12, 34, 2);
     screen->fillCircle(16, 100, 11, 0x39E7);
