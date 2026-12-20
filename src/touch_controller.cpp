@@ -23,8 +23,8 @@ extern RuntimeConfig runtime_config;
 #define CYD_TOUCH_MISO 39
 #endif
 
-// Version 3 deliberately uses a new filename and magic value. This forces a
-// fresh calibration after installing the landscape-orientation firmware,
+// Version 4 deliberately uses a new filename and magic value. This forces a
+// fresh calibration with geometry-aware target placement after this update,
 // instead of silently reusing a calibration made in portrait orientation.
 static constexpr uint32_t CAL_MAGIC = 0x43414C34;
 static constexpr char CAL_FILE[] = "/anemoia.touch.v4";
