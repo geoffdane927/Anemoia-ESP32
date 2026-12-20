@@ -1,4 +1,5 @@
 #include "nes.h"
+#include "core/ppu2C02.h"
 
 TFT_eSPI* Nes::ptr_screen = nullptr;
 
@@ -49,13 +50,23 @@ void Nes::connectFramebuffer(uint8_t* framebuffer)
 IRAM_ATTR void Nes::nesDrawCallback(uint8_t* framebuffer, uint32_t size)
 {
 #ifndef COMPOSITE_VIDEO
+#ifdef FRAMESKIP
+    // A 40MHz ILI9341 cannot transfer all 256x240 pixels at 60Hz.
+    // Skip presentation of alternate complete frames, never emulation work.
+    // The PPU callback is invoked once per SCANLINES_PER_BUFFER scanlines.
+    static uint8_t chunks_in_frame = 0;
+    static bool skip_display_frame = true; // first frame is displayed
+    if (chunks_in_frame == 0) skip_display_frame = !skip_display_frame;
+    if (++chunks_in_frame >= (240 / SCANLINES_PER_BUFFER)) chunks_in_frame = 0;
+    if (skip_display_frame) return;
+#endif
     uint16_t* pixels = (uint16_t*)framebuffer;
     uint32_t pixel_count = size / sizeof(uint16_t);
-    #ifndef DISABLE_DMA
+#ifndef DISABLE_DMA
     ptr_screen->pushPixelsDMA(pixels, pixel_count);
-    #else
+#else
     ptr_screen->pushPixels(pixels, pixel_count);
-    #endif
+#endif
 #endif
 }
 
