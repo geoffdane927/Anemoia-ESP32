@@ -187,27 +187,6 @@
         return;
       }
 
-      if (device === "cyd") {
-        display = "ILI9341";
-        screen_freq = "screen_freq_40MHz";
-        document.querySelector('input[name="display"][value="ILI9341"]').checked = true;
-        document.querySelector('input[name="screen_freq"][value="screen_freq_40MHz"]').checked = true;
-        backlight  = "backlight_on";
-        swap       = "swap_bytes";
-        dacpin     = "dac_gpio26";
-
-        if (!controller) {
-          controller = "touch";
-          const container = document.getElementById("controllerOption");
-          const options = container.querySelectorAll("input");
-          options.forEach(option => {
-            if (option.value === controller) {
-              option.checked = "checked";
-            }
-          });
-        }
-      }
-
       if (device == "module") {
         controller = "gpio";
         backlight  = "backlight_off";
