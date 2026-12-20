@@ -339,12 +339,13 @@ therefore disabled in the Web Flash UI; use Launcher's serial installer instead.
 
 1. Build the CYD release image (the `debug_off` build). The image must be no larger
    than 1 MiB; CI enforces this.
-2. Connect the CYD over USB and close serial monitors. Put the board in its normal
-   Launcher serial-flasher mode.
+2. Connect the CYD over USB and leave Launcher running. Close any other serial
+   monitor. Use COM4 (115200 baud on this board); do **not** hold BOOT. In
+   Launcher's serial console, check that `help` lists the `flash firmware` command.
 3. From the directory containing Launcher's `serial_flasher.py`, run:
 
    ```powershell
-   py serial_flasher.py -f "PATH\\TO\\Anemoia-ESP32.ino.bin" -p COM4 -n Anemoia-ESP32
+   py serial_flasher.py -f "C:\\path\\to\\Anemoia-ESP32.ino.bin" -p COM4 -n Anemoia-ESP32
    ```
 
    Replace the file path if needed. Use the COM port shown by Windows Device Manager.
