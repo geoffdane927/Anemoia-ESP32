@@ -26,9 +26,9 @@ extern RuntimeConfig runtime_config;
 // Version 3 deliberately uses a new filename and magic value. This forces a
 // fresh calibration after installing the landscape-orientation firmware,
 // instead of silently reusing a calibration made in portrait orientation.
-static constexpr uint32_t CAL_MAGIC = 0x43414C33;
-static constexpr char CAL_FILE[] = "/anemoia.touch.v3";
-static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v3.tmp";
+static constexpr uint32_t CAL_MAGIC = 0x43414C34;
+static constexpr char CAL_FILE[] = "/anemoia.touch.v4";
+static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v4.tmp";
 
 struct __attribute__((packed)) Calibration
 {
@@ -122,15 +122,27 @@ void touchControllerCalibrate(TFT_eSPI* tft)
     // first boot. This firmware version uses its own file and therefore calibrates once.
     if (loadCal()) return;
 
-    const int pointX[4] = { 22, 297, 297, 22 };
-    const int pointY[4] = { 22, 22, 217, 217 };
+    // Derive all drawing coordinates from the active TFT rotation. This
+    // keeps the calibration targets on-screen even if the panel geometry
+    // differs from the expected 320x240 landscape dimensions.
+    const int screenW = tft->width();
+    const int screenH = tft->height();
+    if (screenW < 100 || screenH < 100)
+    {
+        tft->fillScreen(TFT_BLACK);
+        tft->setTextColor(TFT_RED, TFT_BLACK);
+        tft->drawCentreString("Display geometry error", screenW / 2, screenH / 2, 2);
+        return;
+    }
+    const int pointX[4] = { 22, screenW - 23, screenW - 23, 22 };
+    const int pointY[4] = { 22, 22, screenH - 23, screenH - 23 };
     uint16_t rawX[4] = {};
     uint16_t rawY[4] = {};
 
     tft->fillScreen(TFT_BLACK);
     tft->setTextColor(TFT_WHITE, TFT_BLACK);
-    tft->drawCentreString("Touch calibration", 160, 4, 2);
-    tft->drawCentreString("Tap each cross as it appears", 160, 30, 1);
+    tft->drawCentreString("Touch calibration", screenW / 2, 4, 2);
+    tft->drawCentreString("Tap each cross as it appears", screenW / 2, 30, 1);
 
     // Ignore a finger that was already touching the panel when calibration
     // started; each target must receive a fresh press.
@@ -140,7 +152,7 @@ void touchControllerCalibrate(TFT_eSPI* tft)
 
     for (uint8_t point = 0; point < 4; point++)
     {
-        tft->fillRect(0, 65, 320, 150, TFT_BLACK);
+        tft->fillRect(0, 55, screenW, screenH - 55, TFT_BLACK);
         tft->drawFastHLine(pointX[point] - 10, pointY[point], 21, TFT_YELLOW);
         tft->drawFastVLine(pointX[point], pointY[point] - 10, 21, TFT_YELLOW);
         tft->drawCircle(pointX[point], pointY[point], 5, TFT_WHITE);
@@ -211,16 +223,16 @@ void touchControllerCalibrate(TFT_eSPI* tft)
         tft->fillScreen(TFT_BLACK);
         tft->setTextColor(saved ? TFT_GREEN : TFT_RED, TFT_BLACK);
         tft->drawCentreString(saved ? "Calibration saved to SD" : "SD save failed - retry next boot",
-                              160, 105, 2);
+                              screenW / 2, screenH / 2 - 10, 2);
         delay(1200);
     }
     else
     {
         tft->fillScreen(TFT_BLACK);
         tft->setTextColor(TFT_RED, TFT_BLACK);
-        tft->drawCentreString("Calibration failed", 160, 95, 2);
+        tft->drawCentreString("Calibration failed", screenW / 2, screenH / 2 - 10, 2);
         tft->setTextColor(TFT_WHITE, TFT_BLACK);
-        tft->drawCentreString("Restart to try again", 160, 125, 1);
+        tft->drawCentreString("Restart to try again", screenW / 2, screenH / 2 + 15, 1);
         delay(1500);
     }
 }
