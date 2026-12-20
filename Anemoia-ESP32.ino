@@ -76,10 +76,18 @@ void setup()
     // Initialize TFT screen
     screen.begin();
 #if defined(CHEAP_YELLOW_DISPLAY_CONF)
-    // Force the CYD clone into the requested landscape-flipped orientation.
-    // Do not rely on any persisted/runtime setting for the physical display.
-    runtime_config.rotation = 3;
-    screen.setRotation(3);
+    // Rotation 1 is the known 320x240 landscape orientation for this CYD.
+    // Apply it before any drawing or address-window setup, then verify the
+    // geometry instead of trusting the runtime config's stale value.
+    runtime_config.rotation = 1;
+    screen.setRotation(1);
+    delay(20);
+    if (screen.width() != 320 || screen.height() != 240)
+    {
+        // Re-apply after TFT_eSPI has completed its controller startup.
+        screen.setRotation(1);
+        delay(20);
+    }
 #else
     screen.setRotation(runtime_config.rotation);
 #endif
@@ -117,9 +125,9 @@ void setup()
     // Setup buttons
     initController(runtime_config.controller_type);
 #if defined(CHEAP_YELLOW_DISPLAY_CONF)
-    // The CYD build always uses its integrated touchscreen. A versioned
-    // calibration file makes this run on the first boot after this firmware
-    // update, then subsequent boots reuse the saved calibration.
+    // The CYD touchscreen must be calibrated on every boot. Do not load a
+    // stored calibration: panel alignment and touch readings can vary between
+    // power cycles, and the user explicitly needs a visible calibration pass.
     touchControllerCalibrate(&screen);
     screen.fillScreen(BG_COLOR);
 #endif
