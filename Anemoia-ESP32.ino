@@ -12,6 +12,7 @@
 #include "runtime_config.h"
 #include "src/composite_video.h"
 #include "src/controller.h"
+#include "src/touch_controller.h"
 #include "src/debug.h"
 #include "src/nes.h"
 #include "src/ui.h"
@@ -96,6 +97,12 @@ void setup()
 
     // Setup buttons
     initController(runtime_config.controller_type);
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    if (runtime_config.controller_type == CT_TOUCH) {
+        touchControllerCalibrate(&screen);
+        screen.fillScreen(BG_COLOR);
+    }
+#endif
 }
 
 void loop()
