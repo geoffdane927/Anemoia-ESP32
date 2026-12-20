@@ -38,6 +38,7 @@ public:
     Cartridge* selectGame();
     void pauseMenu(Nes* nes);
     void settingsMenu(Nes* nes);
+    void drawTouchControls();
 
     void initializeSettings();
     void loadEmulatorSettings(Nes* nes);
