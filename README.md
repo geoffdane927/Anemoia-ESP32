@@ -294,7 +294,9 @@ A second ESP32 running [SerialGameControllerAdapter](https://github.com/jethomso
 ---
 ### CYD 2.4-inch touchscreen build (2432S024R clone)
 
-The CYD profile is selected automatically by `config.h`. It targets the
+For a standalone Arduino IDE build, uncomment `CHEAP_YELLOW_DISPLAY_CONF` in
+`config.h` (the repository's GitHub Actions matrix selects this define for its
+CYD build). It targets the
 ESP32 2432S024R 2.4-inch board with an ILI9341 320x240 panel, XPT2046
 resistive touch controller, onboard microSD slot, and GPIO26 audio output.
 No external controller is required.
