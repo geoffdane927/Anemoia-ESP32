@@ -151,8 +151,8 @@
 
     function updateManifest() {
       const device      = getRadio("device");
-      const display     = getRadio("display");
-      const screen_freq = getRadio("screen_freq");
+      let display     = getRadio("display");
+      let screen_freq = getRadio("screen_freq");
       const rotation    = getRadio("rotation");
       const sd_freq     = getRadio("sd_freq");
 
@@ -175,6 +175,10 @@
       }
 
       if (device === "cyd") {
+        display = "ILI9341";
+        screen_freq = "screen_freq_40MHz";
+        document.querySelector('input[name="display"][value="ILI9341"]').checked = true;
+        document.querySelector('input[name="screen_freq"][value="screen_freq_40MHz"]').checked = true;
         backlight  = "backlight_on";
         swap       = "swap_bytes";
         dacpin     = "dac_gpio26";
@@ -218,8 +222,8 @@
       const isDiscrete = device === "discrete";
       const isComposite = device === "composite";
       const isHidden = isCyd || isModule || isDiscrete;
-      document.getElementById("displayOption").style.display       = isComposite ? "none" : "";
-      document.getElementById("screenFreqOption").style.display    = isComposite ? "none" : "";
+      document.getElementById("displayOption").style.display       = (isComposite || isCyd) ? "none" : "";
+      document.getElementById("screenFreqOption").style.display    = (isComposite || isCyd) ? "none" : "";
       document.getElementById("rotationOption").style.display      = isComposite ? "none" : "";
       document.getElementById("videoStandardOption").style.display = isComposite ? "" : "none";
       document.getElementById("dacOption").style.display       = (isHidden || isComposite) ? "none" : "";
