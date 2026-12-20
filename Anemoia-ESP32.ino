@@ -75,7 +75,14 @@ void setup()
 
     // Initialize TFT screen
     screen.begin();
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    // Force the CYD clone into the requested landscape-flipped orientation.
+    // Do not rely on any persisted/runtime setting for the physical display.
+    runtime_config.rotation = 3;
+    screen.setRotation(3);
+#else
     screen.setRotation(runtime_config.rotation);
+#endif
     #ifndef DISABLE_DMA
     screen.initDMA();
     #endif
@@ -98,10 +105,11 @@ void setup()
     // Setup buttons
     initController(runtime_config.controller_type);
 #if defined(CHEAP_YELLOW_DISPLAY_CONF)
-    if (runtime_config.controller_type == CT_TOUCH) {
-        touchControllerCalibrate(&screen);
-        screen.fillScreen(BG_COLOR);
-    }
+    // The CYD build always uses its integrated touchscreen. A versioned
+    // calibration file makes this run on the first boot after this firmware
+    // update, then subsequent boots reuse the saved calibration.
+    touchControllerCalibrate(&screen);
+    screen.fillScreen(BG_COLOR);
 #endif
 }
 
@@ -134,7 +142,7 @@ IRAM_ATTR void emulate()
     ui.loadEmulatorSettings(&nes);
     nes.connectScreen(&screen);
     ui.drawTouchControls();
-    screen.setAddrWindow(32, 0, 256, 240);
+    screen.setAddrWindow((screen.width() - 256) / 2, (screen.height() - 240) / 2, 256, 240);
 #endif
     nes.insertCartridge(cart);
     LOG("Cartridge inserted");
