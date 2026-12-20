@@ -1,4 +1,4 @@
-name: Build firmware and deploy GitHub Page
+name: Build Anemoia for CYD (single release image)
 
 on:
   push:
@@ -13,12 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
   setup:
@@ -89,39 +83,10 @@ jobs:
             ~/Arduino/libraries
           key: ${{ runner.os }}-arduino-esp32-3.2.1
 
-      - name: Cache clang-format
-        if: false
-        id: cache-clang
-        uses: actions/cache@v5
-        with:
-          path: |
-            /usr/lib/llvm-18
-            /usr/bin/clang-format-18
-          key: clang-18-ubuntu-latest
-
-      - name: Install clang-format
-        if: steps.cache-clang.outputs.cache-hit != 'true' && false
-        run: sudo apt-get install -y clang-format-18
-
-      - name: Install cppcheck
-        if: false
-        run: sudo apt-get install -y cppcheck
-
       - name: Build defines and platform flags
         run: |
-          DEFINES=""
-          [ "swap_bytes"        = "swap_bytes" ]        && DEFINES="$DEFINES -DSCREEN_SWAP_BYTES" || DEFINES="$DEFINES -USCREEN_SWAP_BYTES"
-          [ "debug_off"       = "debug_on"   ]        && DEFINES="$DEFINES -DDEBUG"             || DEFINES="$DEFINES -UDEBUG"
-          [ "cyd"      = "cyd"        ]        && DEFINES="$DEFINES -DCHEAP_YELLOW_DISPLAY_CONF"
-          [ "cyd"      = "module"     ]        && DEFINES="$DEFINES -DMODULE_BASED_PCB_CONF"
-          [ "cyd"      = "discrete"   ]        && DEFINES="$DEFINES -DDISCRETE_PCB_CONF"
-          [ "screen_freq_40MHz" = "screen_freq_40MHz" ] && DEFINES="$DEFINES -DFRAMESKIP" || DEFINES="$DEFINES -UFRAMESKIP"
-          if [ "cyd" = "cyd" ]; then
-            # Size-first CYD build; LTO and section GC remain enabled.
-            PLATFORM_FLAGS="-DOPTIMIZATION_FLAGS -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-plt -flto"
-          else
-            PLATFORM_FLAGS="-DOPTIMIZATION_FLAGS -Ofast -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -funroll-loops -fno-tree-vectorize -frename-registers -fno-plt -flto"
-          fi
+          DEFINES="-DSCREEN_SWAP_BYTES -UDEBUG -DCHEAP_YELLOW_DISPLAY_CONF -DFRAMESKIP"
+          PLATFORM_FLAGS="-DOPTIMIZATION_FLAGS -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-plt -flto"
 
           echo "DEFINES=$DEFINES" >> $GITHUB_ENV
           echo "PLATFORM_FLAGS=$PLATFORM_FLAGS" >> $GITHUB_ENV
@@ -182,25 +147,6 @@ jobs:
             cat config.h
           fi
           echo "=========================================="
-
-      - name: Run clang-format
-        if: false
-        run: |
-          find . -path ./build -prune -o \( -name "*.cpp" -o -name "*.h" -o -name "*.c" -o -name "*.ino" \) -print | \
-          xargs clang-format-18 --dry-run --Werror
-
-      - name: Run cppcheck
-        if: false
-        run: |
-          find . -path ./build -prune -o \( -name "*.cpp" -o -name "*.h" -o -name "*.c" \) -print | \
-          xargs cppcheck \
-            --quiet \
-            --enable=warning,performance,portability \
-            --error-exitcode=1 \
-            --suppressions-list=.cppcheck-suppressions \
-            --inline-suppr \
-            --language=c++ \
-            --std=c++11
 
       - name: Compile firmware
         run: |
