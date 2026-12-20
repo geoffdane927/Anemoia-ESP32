@@ -1,4 +1,5 @@
 #include "controller.h"
+#include "touch_controller.h"
 #include "../config.h"
 #include "../runtime_config.h"
 #include "core/bus.h"
@@ -337,6 +338,10 @@ void initController(ControllerType controller_type)
             delayMicroseconds(12);
         }
         _controllerRead = PSXControllerRead;
+        break;
+    case CT_TOUCH:
+        touchControllerBegin();
+        _controllerRead = touchControllerRead;
         break;
     case CT_UART:
 #ifndef DEBUG
