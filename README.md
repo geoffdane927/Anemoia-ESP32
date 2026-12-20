@@ -314,6 +314,7 @@ display-bandwidth compromise, not a slowdown of the NES CPU/APU timing.
 - Top edge: Select (left half) / Start (right half)
 - Start + Select opens the in-game pause menu, as with a physical controller.
 
+In Web Flash, choose the CYD firmware preset whose controller is **touch**.
 The XPT2046 is bit-banged on its dedicated CYD pins: CS 33, IRQ 36,
 SCK 25, MOSI 32, and MISO 39. The default raw touch calibration range is
 250–3850 on both axes. If the controls are offset or reversed on a clone,
