@@ -12,7 +12,7 @@
 // This will skip displaying every other frame (effectively displaying 30 FPS)
 // #define FRAMESKIP
 
-#define CHEAP_YELLOW_DISPLAY_CONF // CYD 2.4-inch 2432S024R clone
+// #define CHEAP_YELLOW_DISPLAY_CONF // Uncomment for the CYD 2.4-inch 2432S024R clone
 // #define MODULE_BASED_PCB_CONF // Uncomment this line if using the module PCB
 // #define DISCRETE_PCB_CONF // Uncomment this line if using the discrete PCB
 #if defined(CHEAP_YELLOW_DISPLAY_CONF)
