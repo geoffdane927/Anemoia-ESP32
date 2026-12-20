@@ -26,9 +26,9 @@
 // Screen Configuration
 #define TFT_BACKLIGHT_ENABLE
 #define TFT_BACKLIGHT_PIN 21
-// Rotation 3 is the required 320x240 landscape orientation for this CYD.
-// Rotation 1 leaves this clone in portrait and clips the 256x240 NES viewport.
-#define SCREEN_ROTATION   3
+// TFT_eSPI rotation 1 is the CYD's 320x240 landscape orientation.
+// Keep this value consistent with the runtime setup and touch coordinate map.
+#define SCREEN_ROTATION   1
 #define SCREEN_SWAP_BYTES
 
 // MicroSD card module Pins
