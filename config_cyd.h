@@ -69,10 +69,10 @@
 #define CONTROLLER_UART_TX       27
 #define CONTROLLER_UART_RX       22
 
-// CYD speaker output uses the ESP32 DAC on GPIO26.
-// In setupI2SDAC(), DAC_PIN 0 selects I2S_DAC_CHANNEL_RIGHT_EN (GPIO26).
-// GPIO25 is reserved for the XPT2046 touchscreen clock (CYD_TOUCH_SCK).
-#define DAC_PIN                  0
+// ESP32 built-in DAC mapping: RIGHT_EN = DAC1/GPIO25, LEFT_EN = DAC2/GPIO26.
+// The XPT2046 bit-banged clock is GPIO25, so audio MUST use GPIO26.
+// setupI2SDAC() selects LEFT_EN when DAC_PIN is 1.
+#define DAC_PIN                  1
 
 // #define DEBUG
 // #define ENABLE_PROFILING
