@@ -303,8 +303,9 @@ No external controller is required.
 
 **TFT_eSPI setup:** copy `User_Setups/CYD/User_Setup.h` into the
 `TFT_eSPI` library folder as `User_Setup.h`. The profile uses the ILI9341
-at 40 MHz; `FRAMESKIP` skips alternate display transfers so the emulator
-continues to execute at the NES NTSC target of 60.098 frames per second.
+at 40 MHz; `FRAMESKIP` skips alternate complete frames at the display callback, while
+all CPU, PPU, and APU emulation continues at the NES NTSC target of 60.098
+frames per second.
 The panel itself presents at approximately 30 updates per second. This is a
 display-bandwidth compromise, not a slowdown of the NES CPU/APU timing.
 
