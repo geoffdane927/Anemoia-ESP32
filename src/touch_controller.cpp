@@ -5,8 +5,6 @@
 #include "../config.h"
 #include "controller.h"
 
-extern RuntimeConfig runtime_config;
-
 #ifndef CYD_TOUCH_CS
 #define CYD_TOUCH_CS 33
 #define CYD_TOUCH_IRQ 36
