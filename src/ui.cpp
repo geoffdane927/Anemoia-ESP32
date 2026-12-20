@@ -407,6 +407,28 @@ void UI::pauseMenu(Nes* nes)
     }
 }
 
+void UI::drawTouchControls()
+{
+#if defined(CHEAP_YELLOW_DISPLAY_CONF)
+    // Fixed side-bar legends: the NES picture occupies x=32..287, so the
+    // touch targets remain visible without covering the center of the game.
+    screen->fillCircle(16, 40, 11, 0x39E7);
+    screen->drawString("^", 12, 34, 2);
+    screen->fillCircle(16, 100, 11, 0x39E7);
+    screen->drawString("<", 12, 94, 2);
+    screen->fillCircle(16, 140, 11, 0x39E7);
+    screen->drawString(">", 12, 134, 2);
+    screen->fillCircle(16, 200, 11, 0x39E7);
+    screen->drawString("v", 12, 194, 2);
+
+    screen->fillCircle(304, 72, 12, 0x07E0);
+    screen->drawString("A", 299, 66, 2);
+    screen->fillCircle(304, 168, 12, 0xF800);
+    screen->drawString("B", 299, 162, 2);
+    screen->setTextColor(TFT_WHITE);
+#endif
+}
+
 void UI::settingsMenu(Nes* nes)
 {
     // Draw settings window
