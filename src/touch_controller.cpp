@@ -174,72 +174,100 @@ void touchControllerCalibrate(TFT_eSPI* tft)
     }
 
     uint16_t x = 0, y = 0;
-    for (;;)
+    uint16_t rawX[4] = {};
+    uint16_t rawY[4] = {};
+
+    tft->fillScreen(TFT_BLACK);
+    tft->drawCentreString("Touch calibration", screenW / 2, 8, 2);
+    tft->drawCentreString("Tap each cross in order", screenW / 2, 27, 1);
+    tft->drawCentreString("If touch fails, check wiring", screenW / 2, 39, 1);
+
+    for (uint8_t point = 0; point < 4; ++point)
     {
-        uint16_t rawX[4] = {};
-        uint16_t rawY[4] = {};
+        tft->drawFastHLine(targetX[point] - 12, targetY[point], 25, TFT_YELLOW);
+        tft->drawFastVLine(targetX[point], targetY[point] - 12, 25, TFT_YELLOW);
+        tft->drawCircle(targetX[point], targetY[point], 6, TFT_WHITE);
 
-        tft->fillScreen(TFT_BLACK);
-        tft->drawCentreString("Touch calibration", screenW / 2, 8, 2);
-        tft->drawCentreString("Tap the four crosses", screenW / 2, 27, 1);
-        tft->drawCentreString("Hold briefly, then release", screenW / 2, 39, 1);
-
-        // Ignore a finger that was already touching the panel at boot.
-        while (readRaw(x, y)) delay(8);
-
-        for (uint8_t point = 0; point < 4; ++point)
+        // A bounded wait makes a disconnected/misconfigured XPT2046 visible
+        // instead of looking like a frozen firmware. The next attempt starts
+        // from point one so stale partial calibration is never accepted.
+        const uint32_t waitStart = millis();
+        bool contacted = false;
+        while ((uint32_t)(millis() - waitStart) < 20000)
         {
-            tft->drawFastHLine(targetX[point] - 12, targetY[point], 25, TFT_YELLOW);
-            tft->drawFastVLine(targetX[point], targetY[point] - 12, 25, TFT_YELLOW);
-            tft->drawCircle(targetX[point], targetY[point], 6, TFT_WHITE);
-
-            while (!readRaw(x, y)) delay(8);
-
-            // Wait briefly for the finger to settle, then collect independent
-            // readings while contact pressure remains valid.
-            delay(80);
-            uint32_t sumX = 0, sumY = 0;
-            uint8_t samples = 0;
-            while (samples < 24)
+            if (readRaw(x, y))
             {
-                if (readRaw(x, y))
-                {
-                    sumX += x;
-                    sumY += y;
-                    ++samples;
-                }
-                delay(5);
+                contacted = true;
+                break;
             }
-            rawX[point] = sumX / samples;
-            rawY[point] = sumY / samples;
-
-            tft->fillCircle(targetX[point], targetY[point], 4, TFT_GREEN);
-            while (readRaw(x, y)) delay(8);
-            delay(150);
+            delay(8);
         }
 
-        Calibration candidate = {};
-        if (solveAffine(rawX, rawY, targetX, targetY, candidate))
+        if (!contacted)
         {
-            cal = candidate;
             tft->fillScreen(TFT_BLACK);
-            tft->setTextColor(TFT_GREEN, TFT_BLACK);
-            tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
-            delay(650);
-            tft->setTextDatum(TL_DATUM);
+            tft->setTextColor(TFT_RED, TFT_BLACK);
+            tft->drawCentreString("Touch input not detected", screenW / 2, screenH / 2 - 14, 2);
             tft->setTextColor(TFT_WHITE, TFT_BLACK);
-            return;
+            tft->drawCentreString("Check GPIO25/26 audio conflict", screenW / 2, screenH / 2 + 8, 1);
+            tft->drawCentreString("Retrying calibration...", screenW / 2, screenH / 2 + 24, 1);
+            delay(1800);
+            tft->fillScreen(TFT_BLACK);
+            tft->setTextColor(TFT_WHITE, TFT_BLACK);
+            tft->drawCentreString("Touch calibration", screenW / 2, 8, 2);
+            tft->drawCentreString("Tap each cross in order", screenW / 2, 27, 1);
+            point = 255; // restart the four-point sequence
+            continue;
         }
 
-        // A bad capture is retried in-place. The previous implementation
-        // permanently halted here and forced a reboot after a single miss.
-        tft->fillScreen(TFT_BLACK);
-        tft->setTextColor(TFT_RED, TFT_BLACK);
-        tft->drawCentreString("Calibration did not read", screenW / 2, screenH / 2 - 12, 2);
-        tft->setTextColor(TFT_WHITE, TFT_BLACK);
-        tft->drawCentreString("Starting again - tap carefully", screenW / 2, screenH / 2 + 12, 1);
-        delay(1200);
+        delay(80);
+        uint32_t sumX = 0, sumY = 0;
+        uint8_t samples = 0;
+        const uint32_t sampleStart = millis();
+        while (samples < 24 && (uint32_t)(millis() - sampleStart) < 1500)
+        {
+            if (readRaw(x, y))
+            {
+                sumX += x;
+                sumY += y;
+                ++samples;
+            }
+            delay(5);
+        }
+        if (samples < 8)
+        {
+            point = 255;
+            continue;
+        }
+        rawX[point] = sumX / samples;
+        rawY[point] = sumY / samples;
+
+        tft->fillCircle(targetX[point], targetY[point], 4, TFT_GREEN);
+        const uint32_t releaseStart = millis();
+        while (readRaw(x, y) && (uint32_t)(millis() - releaseStart) < 5000) delay(8);
+        delay(150);
     }
+
+    Calibration candidate = {};
+    if (solveAffine(rawX, rawY, targetX, targetY, candidate))
+    {
+        cal = candidate;
+        tft->fillScreen(TFT_BLACK);
+        tft->setTextColor(TFT_GREEN, TFT_BLACK);
+        tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
+        delay(650);
+        tft->setTextDatum(TL_DATUM);
+        tft->setTextColor(TFT_WHITE, TFT_BLACK);
+        return;
+    }
+
+    tft->fillScreen(TFT_BLACK);
+    tft->setTextColor(TFT_RED, TFT_BLACK);
+    tft->drawCentreString("Calibration data invalid", screenW / 2, screenH / 2 - 12, 2);
+    tft->setTextColor(TFT_WHITE, TFT_BLACK);
+    tft->drawCentreString("Restarting calibration", screenW / 2, screenH / 2 + 12, 1);
+    delay(1000);
+    touchControllerCalibrate(tft);
 }
 
 uint8_t touchControllerRead()
