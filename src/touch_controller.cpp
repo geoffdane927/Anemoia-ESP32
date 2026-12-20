@@ -12,7 +12,9 @@
 #define CYD_TOUCH_Y_MIN 250
 #define CYD_TOUCH_Y_MAX 3850
 #endif
+
 extern RuntimeConfig runtime_config;
+
 #ifndef CYD_TOUCH_CS
 #define CYD_TOUCH_CS 33
 #define CYD_TOUCH_IRQ 36
@@ -21,92 +23,241 @@ extern RuntimeConfig runtime_config;
 #define CYD_TOUCH_MISO 39
 #endif
 
-static constexpr uint32_t CAL_MAGIC = 0x43414C31;
-static constexpr char CAL_FILE[] = "/anemoia.touch";
-struct Calibration { uint32_t magic; uint16_t xMin, xMax, yMin, yMax; };
-static Calibration cal = { CAL_MAGIC, CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX };
+// Version 2 deliberately uses a new filename and magic value. This forces a
+// fresh calibration after installing the landscape-orientation firmware,
+// instead of silently reusing a calibration made in portrait orientation.
+static constexpr uint32_t CAL_MAGIC = 0x43414C32;
+static constexpr char CAL_FILE[] = "/anemoia.touch.v2";
+static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v2.tmp";
 
-static uint8_t transferByte(uint8_t v) {
-    uint8_t r=0;
-    for(int b=7;b>=0;--b) {
-        digitalWrite(CYD_TOUCH_SCK,LOW);
-        digitalWrite(CYD_TOUCH_MOSI,(v>>b)&1);
-        digitalWrite(CYD_TOUCH_SCK,HIGH);
-        r=(uint8_t)((r<<1)|(digitalRead(CYD_TOUCH_MISO)?1:0));
+struct __attribute__((packed)) Calibration
+{
+    uint32_t magic;
+    uint8_t rotation;
+    uint16_t xMin, xMax, yMin, yMax;
+};
+
+static Calibration cal = {
+    CAL_MAGIC, SCREEN_ROTATION, CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX
+};
+
+static uint8_t transferByte(uint8_t value)
+{
+    uint8_t result = 0;
+    for (int bit = 7; bit >= 0; --bit)
+    {
+        digitalWrite(CYD_TOUCH_SCK, LOW);
+        digitalWrite(CYD_TOUCH_MOSI, (value >> bit) & 1);
+        digitalWrite(CYD_TOUCH_SCK, HIGH);
+        result = (uint8_t)((result << 1) | (digitalRead(CYD_TOUCH_MISO) ? 1 : 0));
     }
-    digitalWrite(CYD_TOUCH_SCK,LOW); return r;
+    digitalWrite(CYD_TOUCH_SCK, LOW);
+    return result;
 }
-static uint16_t readAxis(uint8_t cmd) {
-    digitalWrite(CYD_TOUCH_CS,LOW); transferByte(cmd);
-    uint16_t v=(uint16_t)transferByte(0)<<8; v|=transferByte(0);
-    digitalWrite(CYD_TOUCH_CS,HIGH); return (v>>3)&0x0FFF;
+
+static uint16_t readAxis(uint8_t command)
+{
+    digitalWrite(CYD_TOUCH_CS, LOW);
+    transferByte(command);
+    uint16_t value = (uint16_t)transferByte(0) << 8;
+    value |= transferByte(0);
+    digitalWrite(CYD_TOUCH_CS, HIGH);
+    return (value >> 3) & 0x0FFF;
 }
-static bool readRaw(uint16_t &x,uint16_t &y) {
-    if(digitalRead(CYD_TOUCH_IRQ)==HIGH) return false;
-    uint32_t sx=0,sy=0;
-    for(int i=0;i<5;i++){sx+=readAxis(0xD0);sy+=readAxis(0x90);}
-    x=sx/5;y=sy/5;return true;
+
+static bool readRaw(uint16_t& x, uint16_t& y)
+{
+    if (digitalRead(CYD_TOUCH_IRQ) == HIGH) return false;
+
+    uint32_t sumX = 0;
+    uint32_t sumY = 0;
+    for (int i = 0; i < 5; i++)
+    {
+        sumX += readAxis(0xD0);
+        sumY += readAxis(0x90);
+    }
+    x = sumX / 5;
+    y = sumY / 5;
+    return true;
 }
-void touchControllerBegin() {
-    pinMode(CYD_TOUCH_CS,OUTPUT); digitalWrite(CYD_TOUCH_CS,HIGH);
-    pinMode(CYD_TOUCH_SCK,OUTPUT); digitalWrite(CYD_TOUCH_SCK,LOW);
-    pinMode(CYD_TOUCH_MOSI,OUTPUT); digitalWrite(CYD_TOUCH_MOSI,LOW);
-    pinMode(CYD_TOUCH_MISO,INPUT); pinMode(CYD_TOUCH_IRQ,INPUT);
+
+void touchControllerBegin()
+{
+    pinMode(CYD_TOUCH_CS, OUTPUT);
+    digitalWrite(CYD_TOUCH_CS, HIGH);
+    pinMode(CYD_TOUCH_SCK, OUTPUT);
+    digitalWrite(CYD_TOUCH_SCK, LOW);
+    pinMode(CYD_TOUCH_MOSI, OUTPUT);
+    digitalWrite(CYD_TOUCH_MOSI, LOW);
+    pinMode(CYD_TOUCH_MISO, INPUT);
+    pinMode(CYD_TOUCH_IRQ, INPUT);
 }
-static bool loadCal() {
-    File f=SD.open(CAL_FILE,FILE_READ); if(!f) return false;
-    Calibration c{}; bool ok=f.size()==sizeof(c)&&f.read((uint8_t*)&c,sizeof(c))==sizeof(c); f.close();
-    if(!ok||c.magic!=CAL_MAGIC||abs((int)c.xMax-(int)c.xMin)<500||abs((int)c.yMax-(int)c.yMin)<500) return false;
-    cal=c; return true;
+
+static bool loadCal()
+{
+    File file = SD.open(CAL_FILE, FILE_READ);
+    if (!file) return false;
+
+    Calibration loaded{};
+    bool valid = file.size() == sizeof(loaded) &&
+                 file.read((uint8_t*)&loaded, sizeof(loaded)) == sizeof(loaded);
+    file.close();
+
+    if (!valid || loaded.magic != CAL_MAGIC || loaded.rotation != runtime_config.rotation ||
+        loaded.xMax - loaded.xMin < 500 || loaded.yMax - loaded.yMin < 500)
+    {
+        return false;
+    }
+
+    cal = loaded;
+    return true;
 }
-void touchControllerCalibrate(TFT_eSPI *tft) {
-    if(loadCal()) return;
-    const int px[4]={22,297,297,22}, py[4]={22,22,217,217};
-    uint16_t rx[4]={},ry[4]={};
-    tft->fillScreen(TFT_BLACK); tft->setTextColor(TFT_WHITE,TFT_BLACK);
-    tft->drawCentreString("Touch calibration",160,4,2);
-    tft->drawCentreString("Tap each cross as it appears",160,30,1);
-    for(uint8_t p=0;p<4;p++) {
-        tft->fillRect(0,65,320,150,TFT_BLACK);
-        tft->drawFastHLine(px[p]-10,py[p],21,TFT_YELLOW);
-        tft->drawFastVLine(px[p],py[p]-10,21,TFT_YELLOW);
-        tft->drawCircle(px[p],py[p],5,TFT_WHITE);
-        uint16_t x=0,y=0;
-        while(!readRaw(x,y)) delay(5);
-        uint32_t sx=0,sy=0; uint8_t n=0;
-        while(n<12){if(readRaw(x,y)){sx+=x;sy+=y;n++;}delay(3);}
-        rx[p]=sx/n; ry[p]=sy/n;
-        tft->fillCircle(px[p],py[p],4,TFT_GREEN);
-        while(readRaw(x,y)) delay(5);
+
+void touchControllerCalibrate(TFT_eSPI* tft)
+{
+    // A valid calibration for this firmware/orientation means this is not the
+    // first boot. A new version uses a new file and therefore calibrates once.
+    if (loadCal()) return;
+
+    const int pointX[4] = { 22, 297, 297, 22 };
+    const int pointY[4] = { 22, 22, 217, 217 };
+    uint16_t rawX[4] = {};
+    uint16_t rawY[4] = {};
+
+    tft->fillScreen(TFT_BLACK);
+    tft->setTextColor(TFT_WHITE, TFT_BLACK);
+    tft->drawCentreString("Touch calibration", 160, 4, 2);
+    tft->drawCentreString("Tap each cross as it appears", 160, 30, 1);
+
+    // Ignore a finger that was already touching the panel when calibration
+    // started; each target must receive a fresh press.
+    uint16_t x = 0;
+    uint16_t y = 0;
+    while (readRaw(x, y)) delay(5);
+
+    for (uint8_t point = 0; point < 4; point++)
+    {
+        tft->fillRect(0, 65, 320, 150, TFT_BLACK);
+        tft->drawFastHLine(pointX[point] - 10, pointY[point], 21, TFT_YELLOW);
+        tft->drawFastVLine(pointX[point], pointY[point] - 10, 21, TFT_YELLOW);
+        tft->drawCircle(pointX[point], pointY[point], 5, TFT_WHITE);
+
+        while (!readRaw(x, y)) delay(5);
+
+        uint32_t sumX = 0;
+        uint32_t sumY = 0;
+        uint8_t samples = 0;
+        while (samples < 12)
+        {
+            if (readRaw(x, y))
+            {
+                sumX += x;
+                sumY += y;
+                samples++;
+            }
+            delay(3);
+        }
+
+        rawX[point] = sumX / samples;
+        rawY[point] = sumY / samples;
+        tft->fillCircle(pointX[point], pointY[point], 4, TFT_GREEN);
+
+        while (readRaw(x, y)) delay(5);
         delay(150);
     }
-    Calibration c={CAL_MAGIC,rx[0],rx[0],ry[0],ry[0]};
-    for(uint8_t i=1;i<4;i++){c.xMin=min(c.xMin,rx[i]);c.xMax=max(c.xMax,rx[i]);c.yMin=min(c.yMin,ry[i]);c.yMax=max(c.yMax,ry[i]);}
-    if(c.xMax-c.xMin>500&&c.yMax-c.yMin>500) {
-        cal=c;
-        SD.remove(CAL_FILE);
-        File f=SD.open(CAL_FILE,FILE_WRITE);
-        bool saved=false;
-        if(f){saved=f.write((const uint8_t*)&cal,sizeof(cal))==sizeof(cal);f.close();}
+
+    Calibration candidate = {
+        CAL_MAGIC, runtime_config.rotation,
+        rawX[0], rawX[0], rawY[0], rawY[0]
+    };
+
+    for (uint8_t i = 1; i < 4; i++)
+    {
+        candidate.xMin = min(candidate.xMin, rawX[i]);
+        candidate.xMax = max(candidate.xMax, rawX[i]);
+        candidate.yMin = min(candidate.yMin, rawY[i]);
+        candidate.yMax = max(candidate.yMax, rawY[i]);
+    }
+
+    if (candidate.xMax - candidate.xMin > 500 && candidate.yMax - candidate.yMin > 500)
+    {
+        // Write to a temporary file first so an interrupted write cannot leave
+        // a partially valid calibration that prevents calibration next boot.
+        SD.remove(CAL_TEMP_FILE);
+        File file = SD.open(CAL_TEMP_FILE, FILE_WRITE);
+        bool saved = false;
+        if (file)
+        {
+            saved = file.write((const uint8_t*)&candidate, sizeof(candidate)) == sizeof(candidate);
+            file.flush();
+            file.close();
+        }
+
+        if (saved)
+        {
+            SD.remove(CAL_FILE);
+            saved = SD.rename(CAL_TEMP_FILE, CAL_FILE);
+        }
+        else
+        {
+            SD.remove(CAL_TEMP_FILE);
+        }
+
+        if (saved) cal = candidate;
+
         tft->fillScreen(TFT_BLACK);
-        tft->setTextColor(saved?TFT_GREEN:TFT_RED,TFT_BLACK);
-        tft->drawCentreString(saved?"Calibration saved to SD":"SD save failed",160,105,2);
-        delay(900);
-    } else {
-        tft->fillScreen(TFT_BLACK);tft->setTextColor(TFT_RED,TFT_BLACK);
-        tft->drawCentreString("Calibration failed",160,95,2);
-        tft->setTextColor(TFT_WHITE,TFT_BLACK);
-        tft->drawCentreString("Remove /anemoia.touch",160,125,1);delay(1500);
+        tft->setTextColor(saved ? TFT_GREEN : TFT_RED, TFT_BLACK);
+        tft->drawCentreString(saved ? "Calibration saved to SD" : "SD save failed - retry next boot",
+                              160, 105, 2);
+        delay(1200);
+    }
+    else
+    {
+        tft->fillScreen(TFT_BLACK);
+        tft->setTextColor(TFT_RED, TFT_BLACK);
+        tft->drawCentreString("Calibration failed", 160, 95, 2);
+        tft->setTextColor(TFT_WHITE, TFT_BLACK);
+        tft->drawCentreString("Restart to try again", 160, 125, 1);
+        delay(1500);
     }
 }
-uint8_t touchControllerRead() {
-    uint16_t rx,ry; if(!readRaw(rx,ry)) return 0;
-    int x=constrain(map((long)ry,cal.yMin,cal.yMax,0,319),0,319);
-    int y=constrain(map((long)rx,cal.xMin,cal.xMax,0,239),0,239);
-    if(runtime_config.rotation==3){x=319-x;y=239-y;}
-    uint8_t s=0;
-    if(x<48){if(y<80)s|=(uint8_t)CONTROLLER::Up;else if(y>160)s|=(uint8_t)CONTROLLER::Down;else if(y<120)s|=(uint8_t)CONTROLLER::Left;else s|=(uint8_t)CONTROLLER::Right;}
-    else if(x>272){if(y<120)s|=(uint8_t)CONTROLLER::A;else s|=(uint8_t)CONTROLLER::B;}
-    else if(y<34){if(x>=140&&x<=180)s|=(uint8_t)CONTROLLER::Start|(uint8_t)CONTROLLER::Select;else if(x<160)s|=(uint8_t)CONTROLLER::Select;else s|=(uint8_t)CONTROLLER::Start;}
-    return s;
+
+uint8_t touchControllerRead()
+{
+    uint16_t rawX = 0;
+    uint16_t rawY = 0;
+    if (!readRaw(rawX, rawY)) return 0;
+
+    int x = constrain(map((long)rawY, cal.yMin, cal.yMax, 0, 319), 0, 319);
+    int y = constrain(map((long)rawX, cal.xMin, cal.xMax, 0, 239), 0, 239);
+
+    if (runtime_config.rotation == 3)
+    {
+        x = 319 - x;
+        y = 239 - y;
+    }
+
+    uint8_t state = 0;
+    if (x < 48)
+    {
+        if (y < 80) state |= (uint8_t)CONTROLLER::Up;
+        else if (y > 160) state |= (uint8_t)CONTROLLER::Down;
+        else if (y < 120) state |= (uint8_t)CONTROLLER::Left;
+        else state |= (uint8_t)CONTROLLER::Right;
+    }
+    else if (x > 272)
+    {
+        if (y < 120) state |= (uint8_t)CONTROLLER::A;
+        else state |= (uint8_t)CONTROLLER::B;
+    }
+    else if (y < 34)
+    {
+        if (x >= 140 && x <= 180)
+            state |= (uint8_t)CONTROLLER::Start | (uint8_t)CONTROLLER::Select;
+        else if (x < 160)
+            state |= (uint8_t)CONTROLLER::Select;
+        else
+            state |= (uint8_t)CONTROLLER::Start;
+    }
+    return state;
 }
