@@ -8,6 +8,7 @@ on:
       - "**.cpp"
       - "**.h"
       - "**.ino"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
