@@ -1,7 +1,10 @@
 #include "touch_controller.h"
 #include <Arduino.h>
 #include "../config.h"
+#include "../runtime_config.h"
 #include "controller.h"
+
+extern RuntimeConfig runtime_config;
 
 #ifndef CYD_TOUCH_CS
 #define CYD_TOUCH_CS 33
@@ -72,18 +75,15 @@ uint8_t touchControllerRead()
     uint16_t rawX, rawY;
     if (!readRaw(rawX, rawY)) return 0;
 
-    // Calibrated-range defaults for common 2432S024R/XPT2046 panels.
-    // Override CYD_TOUCH_* in config_cyd.h if your clone's axes differ.
-#ifndef CYD_TOUCH_X_MIN
-#define CYD_TOUCH_X_MIN 250
-#define CYD_TOUCH_X_MAX 3850
-#define CYD_TOUCH_Y_MIN 250
-#define CYD_TOUCH_Y_MAX 3850
-#endif
+    // Calibrated-range values are supplied by config_cyd.h.
     int x = map((long)rawY, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX, 0, 319);
     int y = map((long)rawX, CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, 0, 239);
     x = constrain(x, 0, 319);
     y = constrain(y, 0, 239);
+    if (runtime_config.rotation == 3) {
+        x = 319 - x;
+        y = 239 - y;
+    }
 
     // Landscape rotation 1. These zones are deliberately confined to the
     // display margins so the central NES picture remains unobstructed.
