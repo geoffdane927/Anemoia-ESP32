@@ -314,7 +314,7 @@ display-bandwidth compromise, not a slowdown of the NES CPU/APU timing.
 - Right edge: A (upper half) / B (lower half)
 - Top-center strip: Select on the left / Start on the right; tap the **MENU** label in the middle to pause.
 
-In Web Flash, choose the CYD firmware preset whose controller is **touch**.
+In Web Flash, choose **CYD** and the **CYD Touchscreen** controller. The CYD profile automatically selects the ILI9341 driver and 40 MHz SPI for this board.
 The XPT2046 is bit-banged on its dedicated CYD pins: CS 33, IRQ 36,
 SCK 25, MOSI 32, and MISO 39. The default raw touch calibration range is
 250–3850 on both axes. If the controls are offset or reversed on a clone,
