@@ -23,24 +23,14 @@ extern RuntimeConfig runtime_config;
 #define CYD_TOUCH_MISO 39
 #endif
 
-// Version 4 deliberately uses a new filename and magic value. This forces a
-// fresh calibration with geometry-aware target placement after this update,
-// instead of silently reusing a calibration made in portrait orientation.
-static constexpr uint32_t CAL_MAGIC = 0x43414C34;
-static constexpr char CAL_FILE[] = "/anemoia.touch.v4";
-static constexpr char CAL_TEMP_FILE[] = "/anemoia.touch.v4.tmp";
-
-struct __attribute__((packed)) Calibration
+// Calibration is intentionally volatile: the user is prompted on every boot.
+struct Calibration
 {
-    uint32_t magic;
-    uint8_t rotation;
-    // Raw touchscreen values measured at the four screen edges. Keeping
-    // endpoint direction (rather than only min/max) handles mirrored panels.
     uint16_t rawXTop, rawXBottom, rawYLeft, rawYRight;
 };
 
 static Calibration cal = {
-    CAL_MAGIC, SCREEN_ROTATION, CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX
+    CYD_TOUCH_X_MIN, CYD_TOUCH_X_MAX, CYD_TOUCH_Y_MIN, CYD_TOUCH_Y_MAX
 };
 
 static uint8_t transferByte(uint8_t value)
@@ -95,74 +85,54 @@ void touchControllerBegin()
     pinMode(CYD_TOUCH_IRQ, INPUT);
 }
 
-static bool loadCal()
-{
-    File file = SD.open(CAL_FILE, FILE_READ);
-    if (!file) return false;
-
-    Calibration loaded{};
-    bool valid = file.size() == sizeof(loaded) &&
-                 file.read((uint8_t*)&loaded, sizeof(loaded)) == sizeof(loaded);
-    file.close();
-
-    if (!valid || loaded.magic != CAL_MAGIC || loaded.rotation != runtime_config.rotation ||
-        abs((int)loaded.rawXBottom - (int)loaded.rawXTop) < 500 ||
-        abs((int)loaded.rawYRight - (int)loaded.rawYLeft) < 500)
-    {
-        return false;
-    }
-
-    cal = loaded;
-    return true;
-}
-
 void touchControllerCalibrate(TFT_eSPI* tft)
 {
-    // A valid calibration for this firmware/orientation means this is not the
-    // first boot. This firmware version uses its own file and therefore calibrates once.
-    if (loadCal()) return;
-
-    // Derive all drawing coordinates from the active TFT rotation. This
-    // keeps the calibration targets on-screen even if the panel geometry
-    // differs from the expected 320x240 landscape dimensions.
+    // Always establish the display geometry before drawing calibration
+    // targets. This board's panel is physically 240x320; rotation 1 exposes
+    // the complete 320x240 landscape framebuffer.
+    tft->setRotation(1);
+    delay(50);
     const int screenW = tft->width();
     const int screenH = tft->height();
-    if (screenW < 100 || screenH < 100)
+    tft->fillScreen(TFT_BLACK);
+    tft->setTextDatum(MC_DATUM);
+    tft->setTextColor(TFT_WHITE, TFT_BLACK);
+
+    if (screenW != 320 || screenH != 240)
     {
-        tft->fillScreen(TFT_BLACK);
-        tft->setTextColor(TFT_RED, TFT_BLACK);
-        tft->drawCentreString("Display geometry error", screenW / 2, screenH / 2, 2);
-        return;
+        tft->drawCentreString("LCD orientation error", screenW / 2, screenH / 2 - 12, 2);
+        tft->drawCentreString("Expected 320 x 240", screenW / 2, screenH / 2 + 12, 1);
+        // Do not continue into a clipped calibration or game screen.
+        while (true) delay(1000);
     }
+
     const int pointX[4] = { 22, screenW - 23, screenW - 23, 22 };
     const int pointY[4] = { 22, 22, screenH - 23, screenH - 23 };
     uint16_t rawX[4] = {};
     uint16_t rawY[4] = {};
 
-    tft->fillScreen(TFT_BLACK);
-    tft->setTextColor(TFT_WHITE, TFT_BLACK);
-    tft->drawCentreString("Touch calibration", screenW / 2, 4, 2);
+    tft->drawCentreString("Touch calibration", screenW / 2, 7, 2);
     tft->drawCentreString("Tap each cross as it appears", screenW / 2, 30, 1);
+    tft->drawCentreString("Calibration runs every boot", screenW / 2, 45, 1);
 
-    // Ignore a finger that was already touching the panel when calibration
-    // started; each target must receive a fresh press.
     uint16_t x = 0;
     uint16_t y = 0;
+    // Wait for any contact from startup to be released.
     while (readRaw(x, y)) delay(5);
 
     for (uint8_t point = 0; point < 4; point++)
     {
-        tft->fillRect(0, 55, screenW, screenH - 55, TFT_BLACK);
-        tft->drawFastHLine(pointX[point] - 10, pointY[point], 21, TFT_YELLOW);
-        tft->drawFastVLine(pointX[point], pointY[point] - 10, 21, TFT_YELLOW);
-        tft->drawCircle(pointX[point], pointY[point], 5, TFT_WHITE);
+        tft->fillRect(0, 60, screenW, screenH - 60, TFT_BLACK);
+        tft->drawCentreString("Tap the cross", screenW / 2, 42, 1);
+        tft->drawFastHLine(pointX[point] - 12, pointY[point], 25, TFT_YELLOW);
+        tft->drawFastVLine(pointX[point], pointY[point] - 12, 25, TFT_YELLOW);
+        tft->drawCircle(pointX[point], pointY[point], 6, TFT_WHITE);
 
         while (!readRaw(x, y)) delay(5);
-
         uint32_t sumX = 0;
         uint32_t sumY = 0;
         uint8_t samples = 0;
-        while (samples < 12)
+        while (samples < 16)
         {
             if (readRaw(x, y))
             {
@@ -170,71 +140,41 @@ void touchControllerCalibrate(TFT_eSPI* tft)
                 sumY += y;
                 samples++;
             }
-            delay(3);
+            delay(4);
         }
 
         rawX[point] = sumX / samples;
         rawY[point] = sumY / samples;
         tft->fillCircle(pointX[point], pointY[point], 4, TFT_GREEN);
-
         while (readRaw(x, y)) delay(5);
-        delay(150);
+        delay(200);
     }
 
-    // Average opposing corner samples to get raw values at each screen edge.
-    // This preserves axis direction, so rotation 3 and mirrored touch panels
-    // are handled by calibration itself rather than a hard-coded coordinate flip.
     Calibration candidate = {
-        CAL_MAGIC,
-        runtime_config.rotation,
-        (uint16_t)(((uint32_t)rawX[0] + rawX[1]) / 2), // top
-        (uint16_t)(((uint32_t)rawX[2] + rawX[3]) / 2), // bottom
-        (uint16_t)(((uint32_t)rawY[0] + rawY[3]) / 2), // left
-        (uint16_t)(((uint32_t)rawY[1] + rawY[2]) / 2)  // right
+        (uint16_t)(((uint32_t)rawX[0] + rawX[1]) / 2),
+        (uint16_t)(((uint32_t)rawX[2] + rawX[3]) / 2),
+        (uint16_t)(((uint32_t)rawY[0] + rawY[3]) / 2),
+        (uint16_t)(((uint32_t)rawY[1] + rawY[2]) / 2)
     };
 
-    if (abs((int)candidate.rawXBottom - (int)candidate.rawXTop) > 500 &&
-        abs((int)candidate.rawYRight - (int)candidate.rawYLeft) > 500)
-    {
-        // Write to a temporary file first so an interrupted write cannot leave
-        // a partially valid calibration that prevents calibration next boot.
-        SD.remove(CAL_TEMP_FILE);
-        File file = SD.open(CAL_TEMP_FILE, FILE_WRITE);
-        bool saved = false;
-        if (file)
-        {
-            saved = file.write((const uint8_t*)&candidate, sizeof(candidate)) == sizeof(candidate);
-            file.flush();
-            file.close();
-        }
-
-        if (saved)
-        {
-            SD.remove(CAL_FILE);
-            saved = SD.rename(CAL_TEMP_FILE, CAL_FILE);
-        }
-        else
-        {
-            SD.remove(CAL_TEMP_FILE);
-        }
-
-        if (saved) cal = candidate;
-
-        tft->fillScreen(TFT_BLACK);
-        tft->setTextColor(saved ? TFT_GREEN : TFT_RED, TFT_BLACK);
-        tft->drawCentreString(saved ? "Calibration saved to SD" : "SD save failed - retry next boot",
-                              screenW / 2, screenH / 2 - 10, 2);
-        delay(1200);
-    }
-    else
+    if (abs((int)candidate.rawXBottom - (int)candidate.rawXTop) < 500 ||
+        abs((int)candidate.rawYRight - (int)candidate.rawYLeft) < 500)
     {
         tft->fillScreen(TFT_BLACK);
         tft->setTextColor(TFT_RED, TFT_BLACK);
         tft->drawCentreString("Calibration failed", screenW / 2, screenH / 2 - 10, 2);
         tft->setTextColor(TFT_WHITE, TFT_BLACK);
-        tft->drawCentreString("Restart to try again", screenW / 2, screenH / 2 + 15, 1);
-        delay(1500);
+        tft->drawCentreString("Restart and try again", screenW / 2, screenH / 2 + 15, 1);
+        while (true) delay(1000);
     }
+
+    // No calibration file is read or written. The four fresh measurements
+    // are used for this boot only, guaranteeing the prompt on the next boot.
+    cal = candidate;
+    tft->fillScreen(TFT_BLACK);
+    tft->setTextColor(TFT_GREEN, TFT_BLACK);
+    tft->drawCentreString("Calibration complete", screenW / 2, screenH / 2, 2);
+    delay(700);
 }
 
 uint8_t touchControllerRead()
