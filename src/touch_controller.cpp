@@ -4,6 +4,19 @@
 #include "../runtime_config.h"
 #include "controller.h"
 
+#ifndef CYD_TOUCH_X_MIN
+#define CYD_TOUCH_X_MIN 250
+#endif
+#ifndef CYD_TOUCH_X_MAX
+#define CYD_TOUCH_X_MAX 3850
+#endif
+#ifndef CYD_TOUCH_Y_MIN
+#define CYD_TOUCH_Y_MIN 250
+#endif
+#ifndef CYD_TOUCH_Y_MAX
+#define CYD_TOUCH_Y_MAX 3850
+#endif
+
 extern RuntimeConfig runtime_config;
 
 #ifndef CYD_TOUCH_CS
