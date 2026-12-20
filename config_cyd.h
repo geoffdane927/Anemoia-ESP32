@@ -5,15 +5,9 @@
 // runs at NTSC speed; only alternate complete frames are presented.
 
 #include "src/ControllerTypes.h"
-// Controller Configuration
-// Because of the limited pins brought out by the CYD, it is only practical to use a
-// NES controller if wiring a controller directly to the board is desired.
-// #define CONTROLLER_TYPE CT_NES
-// #define CONTROLLER_TYPE CT_NC  // no input device, always outputs 0x00 so code operates properly
-// when a controller is not connected.
-#define CONTROLLER_TYPE                                                                            \
-    CT_TOUCH // integrated XPT2046 touchscreen controls; no external controller needed
-            // https://github.com/jethomson/SerialGameControllerAdapter
+// Integrated XPT2046 touchscreen is the default input. CT_NES and CT_UART
+// remain available for optional external controllers.
+#define CONTROLLER_TYPE CT_TOUCH
 
 #ifndef CYD_TOUCH_X_MIN
 #define CYD_TOUCH_X_MIN 250
