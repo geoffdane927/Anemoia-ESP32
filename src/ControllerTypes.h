@@ -11,6 +11,7 @@ enum ControllerType : uint8_t
     CT_SNES = 2, // wired SNES controller
     CT_PSX = 3,  // wired playstation controller using playstation connector
     CT_UART = 4, // button presses send over serial connection
+    CT_TOUCH = 5, // CYD 2.4-inch integrated touchscreen controls
 };
 
 #endif
