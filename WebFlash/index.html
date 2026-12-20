@@ -19,6 +19,12 @@
 
   <h1>Anemoia-ESP32 NES Emulator</h1>
   <p>Select your hardware configuration and flash the firmware.</p>
+  <div id="launcherFlashNotice" style="display:none; border:1px solid #c90; padding:12px; margin:12px 0">
+    <b>CYD Launcher detected:</b> Do not use this Web Flash button for the CYD build.
+    It writes a bootloader and partition table, which can replace Launcher. Build the CYD
+    application image and install it with Launcher's Python serial flasher without
+    <code>--overwrite</code>. See the CYD section in the repository README.
+  </div>
 
   <div id="main" style="display:none">
 
@@ -164,6 +170,13 @@
       const debug    = document.getElementById("debug").checked ? "debug_on" : "debug_off";
       const demo     = document.getElementById("demo_mode").checked ? "demo_mode_on" : "demo_mode_off";
 
+      if (device === "cyd") {
+        installButton.manifest = "";
+        installButton.style.display = "none";
+        return;
+      }
+      installButton.style.display = "";
+
       if (device === "composite") {
         const video_standard = getRadio("video_standard");
         const manifestPath = "manifests/" +
@@ -218,6 +231,8 @@
     function updateVisibility() {
       const device = getRadio("device");
       const isCyd = device === "cyd";
+      document.getElementById("launcherFlashNotice").style.display = isCyd ? "block" : "none";
+      installButton.style.display = isCyd ? "none" : "";
       const isModule = device === "module";
       const isDiscrete = device === "discrete";
       const isComposite = device === "composite";
